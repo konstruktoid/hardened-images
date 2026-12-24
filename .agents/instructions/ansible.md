@@ -2,6 +2,7 @@
 paths:
   - "config/**/*.yml"
   - "config/**/*.yaml"
+  - "config/ansible.cfg"
   - "**/*.pkrtpl"
   - "**/*.pkrtpl.hcl"
 ---
