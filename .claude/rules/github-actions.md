@@ -1,0 +1,1 @@
+../../.agents/instructions/github-actions.md
