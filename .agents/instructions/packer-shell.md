@@ -1,5 +1,11 @@
 ---
-applyTo: "*.pkr.hcl,scripts/**/*.sh,tools/**/*.sh,build_box.sh,run_qemu.sh,azure_vars_export"
+paths:
+  - "*.pkr.hcl"
+  - "scripts/**/*.sh"
+  - "tools/**/*.sh"
+  - "build_box.sh"
+  - "run_qemu.sh"
+  - "azure_vars_export"
 ---
 
 # Packer and Shell Provisioning Instructions
@@ -70,6 +76,3 @@ provision the hardened images.
 - High: missing key/credential cleanup, unpinned dependency introducing supply-chain risk
 - Medium: reliability issue (unsafe script logic, missing validation step)
 - Low: style/maintainability issue with minimal security impact
-
-## Second opinions
-- Regardless of finding severity, ask `@claude` for a second opinion in the PR before finalizing the review.

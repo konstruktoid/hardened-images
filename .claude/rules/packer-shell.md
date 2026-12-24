@@ -1,0 +1,1 @@
+../../.agents/instructions/packer-shell.md

@@ -1,5 +1,10 @@
 ---
-applyTo: "config/**/*.yml,config/**/*.yaml,**/*.pkrtpl,**/*.pkrtpl.hcl"
+paths:
+  - "config/**/*.yml"
+  - "config/**/*.yaml"
+  - "config/ansible.cfg"
+  - "**/*.pkrtpl"
+  - "**/*.pkrtpl.hcl"
 ---
 
 # Enterprise Ansible Hardening Instructions
@@ -47,6 +52,3 @@ in the commit/PR description.
 - High: significant hardening regression or broad exposure
 - Medium: moderate hardening gap or reliability risk
 - Low: maintainability/readability issue with minimal security impact
-
-## Second opinions
-- Regardless of finding severity, ask `@claude` for a second opinion in the PR before finalizing the review.

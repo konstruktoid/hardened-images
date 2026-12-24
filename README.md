@@ -242,18 +242,19 @@ project Vagrantfile on other distributions, and give each machine its own
 ```sh
 .
 ├── .agents
+│   ├── instructions      # Path-scoped security and quality rules
 │   └── skills            # Agent skills, vendored from agent-instructions-skills
 ├── .claude
+│   ├── rules             # Symlinks to .agents/instructions, for Claude Code
 │   └── skills            # Symlinks to .agents/skills, for Claude Code discovery
 ├── .github
-│   ├── copilot-instructions.md  # Authoritative security and quality rules
-│   ├── instructions      # Path-scoped review rules
 │   └── workflows         # Lint, SLSA provenance, Scorecard, dependency review,
 │                         # issue assignment
 ├── .pre-commit-config.yaml  # gitleaks, shellcheck, ansible-lint, packer fmt
+├── AGENTS.md             # Repository guidance for coding agents
 ├── azure_vars_export     # Sourced: exports ARM_* credentials and MY_IP_ADDRESS
 ├── build_box.sh          # Builds the local .qcow2 image and Vagrant box
-├── CLAUDE.md             # Repository guidance for coding agents
+├── CLAUDE.md             # Imports AGENTS.md for Claude Code
 ├── config
 │   ├── ansible.cfg
 │   ├── local.yml         # Selects and configures konstruktoid.hardening roles
