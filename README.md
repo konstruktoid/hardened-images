@@ -134,7 +134,10 @@ keypair Packer provisions over is always stripped by
 bash build_box.sh -var 'ssh_authorized_keys=["ssh-ed25519 AAAA... you@example.com"]'
 ```
 
-Extra arguments given to `build_box.sh` are passed through to `packer build`.
+An RSA key has to be at least 4096 bits, since the image's `sshd` refuses shorter ones.
+
+Extra arguments given to `build_box.sh` are passed through to `packer validate`
+and `packer build`.
 
 An image built without `ssh_authorized_keys` is still reachable on the serial
 console, where `login` authenticates against `/etc/shadow` and is unaffected
