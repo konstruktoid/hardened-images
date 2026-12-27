@@ -1,5 +1,11 @@
 ---
-applyTo: ".github/workflows/**/*.yml,.github/workflows/**/*.yaml,action.yml,action.yaml,.github/actions/**/*.yml,.github/actions/**/*.yaml"
+paths:
+  - ".github/workflows/**/*.yml"
+  - ".github/workflows/**/*.yaml"
+  - "action.yml"
+  - "action.yaml"
+  - ".github/actions/**/*.yml"
+  - ".github/actions/**/*.yaml"
 ---
 
 # Enterprise GitHub Actions Security Instructions
@@ -45,6 +51,3 @@ Apply these rules to workflow and action definitions.
 - High: broad token permissions, unsafe event usage, or unpinned high-trust action usage
 - Medium: missing safety controls (`timeout-minutes`, `concurrency`, validation gaps)
 - Low: style/maintainability issues with limited security impact
-
-## Second opinions
-- Regardless of finding severity, ask `@claude` for a second opinion in the PR before finalizing the review.
