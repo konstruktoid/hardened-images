@@ -15,14 +15,14 @@ packer {
 
 variable "iso_url" {
   type        = string
-  default     = "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"
-  description = "Ubuntu cloud image used as the base disk. Point this at another release directory to build a different release."
+  default     = "https://cloud-images.ubuntu.com/resolute/20261212/resolute-server-cloudimg-amd64.img"
+  description = "Ubuntu cloud image used as the base disk. Pinned to a dated release directory; point this at another one to build a different release."
 }
 
 variable "iso_checksum" {
   type        = string
-  default     = "sha256:8196be9d7958059cb56c6c75c80fdf6cee8a8885bc149ea791d7db1c7ef93035"
-  description = "Checksum of iso_url, from the SHA256SUMS file next to it. current/ is republished daily, so this needs refreshing whenever the upstream image changes."
+  default     = "sha256:3deac6366b7ab3a2f0c60e96292362ec707ea245c8a5d3cbdff02f5afaa6f1c0"
+  description = "Checksum of iso_url, from the SHA256SUMS file next to it. Bump it together with iso_url; Ubuntu eventually removes old dated directories."
 }
 
 variable "release_version" {

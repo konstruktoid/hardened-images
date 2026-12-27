@@ -10,7 +10,7 @@ There are templates available for creating a
   [vagrant-libvirt](https://vagrant-libvirt.github.io/vagrant-libvirt/) provider,
   packaged from the `.qcow2` image
 
-[Ubuntu 26.04 LTS (Resolute Raccoon)](https://cloud-images.ubuntu.com/resolute/current/)
+[Ubuntu 26.04 LTS (Resolute Raccoon)](https://cloud-images.ubuntu.com/resolute/)
 is the default base image. Point `var.iso_url` and `var.iso_checksum` at
 another directory under [cloud-images.ubuntu.com](https://cloud-images.ubuntu.com/)
 to build a different release, and set `var.release_version` to match.
