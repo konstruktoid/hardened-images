@@ -11,9 +11,11 @@ There are templates available for creating a
   packaged from the `.qcow2` image
 
 [Ubuntu 26.04 LTS (Resolute Raccoon)](https://cloud-images.ubuntu.com/resolute/)
-is the default base image. Point `var.iso_url` and `var.iso_checksum` at
-another directory under [cloud-images.ubuntu.com](https://cloud-images.ubuntu.com/)
-to build a different release, and set `var.release_version` to match.
+is the default base image. For the QEMU image, point `var.iso_url` and
+`var.iso_checksum` at another directory under
+[cloud-images.ubuntu.com](https://cloud-images.ubuntu.com/) to build a different
+release, and set `var.release_version` to match. The Azure image is selected
+with `image_offer` and `image_sku` in `ubuntu-azure-vars.json`.
 
 The Ansible collection used to make the server a bit more secure is available
 in the
@@ -22,7 +24,10 @@ repository.
 
 The collection is a set of independent, single-purpose roles rather than one
 umbrella role, so [config/local.yml](./config/local.yml) selects the roles to
-apply and configures them.
+apply and configures them. The `aide`, `chrony`, `disable_ipv6`,
+`disable_wireless`, `firewalld`, `selinux` and `ufw` roles are not applied, so
+the image has no host firewall. `auditd` runs, but the audit rules of the
+collection are not installed (`auditd_apply_audit_rules: false`).
 
 See the Packer
 [builders](https://developer.hashicorp.com/packer/docs/builders) and
@@ -52,6 +57,9 @@ does not already exist, and assigns the principal the `Contributor` role
 scoped to that group. `ARM_LOCATION` (default `northeurope`),
 `ARM_SUBSCRIPTION_ID`, `ARM_RESOURCE_GROUP_NAME`, `ARM_PRINCIPAL_NAME` and
 `MY_IP_ADDRESS` override the detected or file-derived values.
+`ARM_RESOURCE_GROUP_NAME` affects only this script: Packer reads the group from
+`ubuntu-azure-vars.json`, so also pass `-var resource_group=<name>`, after
+`-var-file`, to `packer validate` and `packer build`.
 
 ```json
 {
@@ -78,9 +86,10 @@ subdirectory under `output`, named after the managed image.
 
 ### Local qcow2 image
 
-Requires [Packer](https://www.packer.io/), [QEMU](https://www.qemu.org/) and
-OVMF, the [EDK II](https://github.com/tianocore/edk2) UEFI firmware, which is
-the `ovmf` package on Debian and Ubuntu.
+Requires [Packer](https://www.packer.io/), [QEMU](https://www.qemu.org/), a tool
+that creates ISO images, such as `xorriso` or `mkisofs`, and OVMF, the
+[EDK II](https://github.com/tianocore/edk2) UEFI firmware, which is the `ovmf`
+package on Debian and Ubuntu.
 
 `build_box.sh` also checks that `shellcheck`, `ssh-keygen` and `sha256sum`
 are on `PATH`, and runs `shellcheck` over the repository's shell scripts
@@ -94,14 +103,17 @@ first boot from a
 `cidata` seed built from [seed/user-data.pkrtpl.hcl](./seed/user-data.pkrtpl.hcl)
 and [seed/meta-data](./seed/meta-data). There is no unattended installer step:
 the cloud image is copied, resized to `var.disk_size` and grown by `growpart`.
-The build fetches the cloud image, the pinned `konstruktoid.hardening` tag and
-the pinned Syft release.
+The build fetches the cloud image, the pinned Ansible collections and the pinned
+Syft release. It also installs Ubuntu package updates and the current
+`ansible-core` release from PyPI, neither of which is pinned, so two builds from
+the same commit can differ.
 
 The build VM gets 4 GB of memory (`var.memory`); with 2 GB the Syft SBOM scan is
 killed and the build fails.
 
 A build takes roughly twenty minutes on a host with a usable `/dev/kvm`, and
-writes an image of about 3 GB, backed by a 20 GB virtual disk (`var.disk_size`).
+writes a compressed image of about 530 MB, backed by a 20 GB virtual disk
+(`var.disk_size`).
 
 Near the end of the build, an SBOM of the image is generated with
 [Syft](https://github.com/anchore/syft) using
@@ -126,8 +138,9 @@ By default the image ships with a single `ubuntu` account (password
 
 `config/local.yml` sets `sshd_password_authentication: false`, so the built
 image never accepts a password over SSH. Pass the public keys you intend to
-log in with, otherwise the image has no SSH access at all: the ephemeral
-keypair Packer provisions over is always stripped by
+log in with, otherwise the image has no SSH access until
+[cloud-init](#deploying-with-cloud-init) adds a key: the ephemeral keypair
+Packer provisions over is always stripped by
 [scripts/cleanup.sh](./scripts/cleanup.sh) before the build finishes.
 
 ```sh
@@ -201,6 +214,32 @@ An image built without such a key has no SSH access. Log in instead on the
 serial console the script attaches to stdio, as `ubuntu` with the password
 `ubuntu` (see [Local qcow2 image](#local-qcow2-image)).
 
+### Deploying with cloud-init
+
+The image keeps cloud-init and the `default_user` settings that Ubuntu ships in
+`/etc/cloud/cloud.cfg`, which include `NOPASSWD:ALL`. Whether `sudo` asks for a
+password therefore depends on the cloud-init data supplied at deployment:
+
+- Without any cloud-init data, `sudo` asks for the password of the `ubuntu`
+  account.
+- With user data that has no `users` list, for example only a top-level
+  `ssh_authorized_keys`, cloud-init grants `ubuntu` passwordless `sudo` and locks
+  its password. A locked password also prevents login on the serial console.
+
+To add a key and keep password-protected `sudo`, list the account explicitly:
+
+```yaml
+#cloud-config
+users:
+  - name: ubuntu
+    lock_passwd: false
+    ssh_authorized_keys:
+      - "ssh-ed25519 AAAA... you@example.com"
+```
+
+The password remains the one set at build time, so override the published
+default as described in [Local qcow2 image](#local-qcow2-image).
+
 ## Using the Vagrant box
 
 The QEMU build also packages the image as a `libvirt` Vagrant box with the
@@ -210,14 +249,15 @@ written beside the `.qcow2` as `<build>.box`. Skip it with
 
 The box is the same hardened image, not a conventional Vagrant base box: there
 is no `vagrant` account, no Vagrant insecure key, and `sudo` still asks for a
-password. [vagrant/Vagrantfile](./vagrant/Vagrantfile) is packaged with the box
-and accounts for that by logging in as `ubuntu`, disabling key insertion, the
+password unless [cloud-init data](#deploying-with-cloud-init) changes that.
+[vagrant/Vagrantfile](./vagrant/Vagrantfile) is packaged with the box
+and accounts for these differences by logging in as `ubuntu`, disabling key insertion, the
 default `/vagrant` synced folder and Vagrant's `/etc/fstab` edit, and booting
 with OVMF on a `q35` machine. Anything that needs passwordless `sudo` in the guest, such as
 `config.vm.hostname`, private networks or synced folders, does not work.
 
-Build the image with `ssh_authorized_keys`, otherwise `vagrant ssh` has no way
-in, and point Vagrant at the matching private key:
+Build the image with `ssh_authorized_keys`, otherwise `vagrant up` times out
+waiting for SSH, and point Vagrant at the matching private key:
 
 ```sh
 vagrant box add --name hardened-ubuntu ./output/<build>/<build>.box
@@ -250,6 +290,7 @@ project Vagrantfile on other distributions, and give each machine its own
 ├── .github
 │   └── workflows         # Lint, SLSA provenance, Scorecard, dependency review,
 │                         # issue assignment
+├── .ansible-lint         # ansible-lint profile and exclusions
 ├── .pre-commit-config.yaml  # gitleaks, shellcheck, ansible-lint, packer fmt
 ├── AGENTS.md             # Repository guidance for coding agents
 ├── azure_vars_export     # Sourced: exports ARM_* credentials and MY_IP_ADDRESS
@@ -301,9 +342,23 @@ The pinned versions that a build depends on are set in the templates:
 | The collection and its dependencies, for build and lint | `config/requirements.yml` |
 | Syft | `var.syft_version` |
 | Ubuntu cloud image and its checksum | `var.iso_url` / `var.iso_checksum` (QEMU only) |
+| `ansible-core` | Not pinned; `scripts/hardening.sh` installs the current release |
 | Agent skills and instructions | `DEFAULT_UPSTREAM_REF` / `DEFAULT_UPSTREAM_COMMIT` in `tools/vendor-agent-standards.sh` |
 
-The templates hand these to the provisioning scripts as environment
+The cloud image is pinned to a dated release directory, which Ubuntu eventually
+removes. To move to a newer one, verify its checksum file and then update
+`var.iso_url` and `var.iso_checksum` together. The keyring is part of the
+`ubuntu-keyring` package:
+
+```sh
+release="https://cloud-images.ubuntu.com/resolute/<date>"
+curl -fsSO "${release}/SHA256SUMS" -fsSO "${release}/SHA256SUMS.gpg"
+gpgv --keyring /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg \
+  SHA256SUMS.gpg SHA256SUMS
+grep 'server-cloudimg-amd64.img$' SHA256SUMS
+```
+
+The templates pass the tool versions to the provisioning scripts as environment
 variables: both pass `HARDENING_COLLECTION_VERSION`, `SYFT_VERSION` and
 `BUILD_USERNAME`, the Azure template also passes `ANSIBLE_CONFIG`, and the QEMU
 template also passes `POWEROFF_AFTER_CLEANUP`. The
@@ -314,16 +369,16 @@ omits it so sudo drops it before the script runs. For the same reason the QEMU
 build powers the machine off from `scripts/cleanup.sh`, which already runs as
 root, and its `shutdown_command` is a bare `true` that only makes Packer wait
 for that poweroff.
-`scripts/hardening.sh` (collection tag), `scripts/sbom.sh` (Syft) and
-`scripts/cleanup.sh` (username) each carry a matching fallback default so they
-still run standalone. Change the version in the template variable, then keep
+`scripts/hardening.sh` (collection tag and username), `scripts/sbom.sh` (Syft)
+and `scripts/cleanup.sh` (username) each carry a matching fallback default so
+they still run standalone. Change the version in the template variable, then keep
 those defaults in sync with it.
 
 `config/requirements.yml` pins `konstruktoid.hardening` itself together with
 every collection it depends on, transitively. The templates upload it and
 `scripts/hardening.sh` installs the whole file with `--no-deps` before
 reinstalling the collection at the template's tag, so `ansible-galaxy` never
-resolves a dependency from a mutable ref at build time. The `ansible-lint` job
+resolves a collection from a mutable ref at build time. The `ansible-lint` job
 in CI installs the same file, which is what makes the collection's roles
 resolvable when the playbook is linted. Bumping the collection version means
 checking that file against the upstream `galaxy.yml` and `requirements.yml` for

@@ -69,15 +69,18 @@ so the playbook's role list is the hardening scope.
   `konstruktoid.hardening` itself together with every collection it depends on,
   transitively; both templates upload it and `scripts/hardening.sh` installs
   the whole file with `--no-deps` before reinstalling the collection at
-  `var.hardening_collection_version`, so nothing is resolved from a mutable ref
-  at build time. `.github/workflows/lint.yml` hands the same file to the
-  `ansible-lint` action as `requirements_file`, which is what makes the
-  collection's roles resolvable during lint. Keep it in sync when bumping the
-  collection version.
+  `var.hardening_collection_version`, so no collection is resolved from a
+  mutable ref at build time. `ansible-core` itself is not pinned.
+  `.github/workflows/lint.yml` hands the same file to the `ansible-lint` action
+  as `requirements_file`, which is what makes the collection's roles resolvable
+  during lint. Keep it in sync when bumping the collection version.
 - `seed/user-data.pkrtpl.hcl` (+ `seed/meta-data`) — cloud-init NoCloud seed,
   attached to the build VM as a `cidata` CD-ROM via `cd_content`. It sets the
   build user's password hash with `hashed_passwd`, because cloud-init ignores
-  `passwd` for the `ubuntu` account the cloud image already ships.
+  `passwd` for the `ubuntu` account the cloud image already ships. The finished
+  image deliberately keeps cloud-init and Ubuntu's `default_user`, so deployment
+  user data without a `users` list grants `ubuntu` passwordless `sudo`;
+  `README.md` documents this under "Deploying with cloud-init".
 - `scripts/hardening.sh` — waits for cloud-init to settle, then invokes the
   Ansible provisioning step.
   `scripts/cleanup.sh` — strips the ephemeral Packer SSH keypair and resets
@@ -123,8 +126,9 @@ so the playbook's role list is the hardening scope.
   IP so the build VM's NSG only allows inbound SSH from that address. Never
   persist these credentials to disk.
 - `.github/workflows/lint.yml` — `packer fmt`/`validate`, `shellcheck`,
-  `actionlint`, `zizmor` and `ansible-lint`. `slsa.yml` — builds artifact
-  checksums and generates SLSA provenance on push/release.
+  `actionlint`, `zizmor` and `ansible-lint`. `slsa.yml` — checksums the build
+  definition, not the images, and generates SLSA provenance for it on push, tag
+  and release.
   `dependency-review.yml`, `scorecards.yml`, `issues.yml` are supporting
   supply-chain/repo-hygiene workflows.
 
