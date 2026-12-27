@@ -69,8 +69,9 @@ so the playbook's role list is the hardening scope.
   `konstruktoid.hardening` itself together with every collection it depends on,
   transitively; both templates upload it and `scripts/hardening.sh` installs
   the whole file with `--no-deps` before reinstalling the collection at
-  `var.hardening_collection_version`, so no collection is resolved from a
-  mutable ref at build time. `ansible-core` itself is not pinned.
+  `var.hardening_collection_version`, so only the listed collection
+  versions are installed. The pins are Git tags, which upstream can move, not
+  commit hashes. `ansible-core` itself is not pinned.
   `.github/workflows/lint.yml` hands the same file to the `ansible-lint` action
   as `requirements_file`, which is what makes the collection's roles resolvable
   during lint. Keep it in sync when bumping the collection version.
