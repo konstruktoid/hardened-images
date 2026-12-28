@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-actions-security/references/untrusted-input.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: 0.3.0
+Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 

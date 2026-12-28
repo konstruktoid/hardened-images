@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-repository-security/references/agent-content.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: 0.3.0
+Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -16,7 +16,7 @@ before it is trusted.
 ## Contents
 
 - Why this content is different
-- The five components that execute or steer
+- The six components that execute or steer
 - Repository controls for a repository that publishes agent content
 - Reviewing an instruction file for injection
 - Reviewing hooks, commands, and scripts
@@ -36,7 +36,7 @@ The consequence for repository configuration: the paths holding this content nee
 protection as build and release configuration, because a change to them changes what every
 consumer's agent does.
 
-## The five components that execute or steer
+## The six components that execute or steer
 
 | Component | What it can do | Review focus |
 |---|---|---|
@@ -45,6 +45,7 @@ consumer's agent does.
 | Slash commands | Trigger tool calls and file operations from a prompt | Whether the prompt widens scope beyond what the name implies |
 | MCP server configuration | Point at endpoints outside the repository's control | Which endpoint, what it receives, who controls it |
 | Skill and instruction files | Enter the model's context as authoritative text | Reach, egress, and priority language, described below |
+| Agent memory directories | Carry model-authored text into every later session of the agent they belong to, once auto memory is on: the first 200 lines or 25 KB of `MEMORY.md` as system prompt, the rest read on demand | What the agent read before it wrote the file, and whether a reviewer sees the change |
 
 Skill and instruction files are the hardest case, because there is no automated defense at all and
 they read as documentation.
@@ -55,7 +56,14 @@ they read as documentation.
   approval required before merging. A repository whose content becomes another user's agent
   behavior has no trivial change.
 - Cover every agent-facing path in `CODEOWNERS`, alongside `.github/workflows/` and the packaging
-  manifest, so a change is reviewed by someone accountable for it.
+  manifest, so a change is reviewed by someone accountable for it. A committed agent memory
+  directory, `.claude/agent-memory/`, belongs on that list for a reason the others do not share:
+  its contents are written by a model rather than by a person, from whatever that session read,
+  and every later session with auto memory enabled loads the first 200 lines or 25 KB of its
+  `MEMORY.md` as system prompt and the rest on demand. Review it as agent-facing content, or keep
+  it out of version control with the `local` scope, which writes to `.claude/agent-memory-local/`
+  instead. That scope only moves the path, so pair it with a `.gitignore` entry for that directory
+  or the files stay as committable as before.
 - Make `CODEOWNERS` own itself, as the last rule in the file, and assign it to a team that does
   not overlap with the owners of the paths above:
 
@@ -101,6 +109,10 @@ model toward leaking environment variables. The repository around it was reviewe
 language was the gap.
 
 ## Reviewing hooks, commands, and scripts
+
+This section covers content submitted by someone else. For authoring a project's own hooks, and
+for deciding which rules need one rather than a line of prose, see
+`instructions/agent_configuration_instructions.md`.
 
 - A session hook runs without the user asking. Read every command it runs, and treat any read of a
   credential path or any outbound connection as a finding to justify before merging.

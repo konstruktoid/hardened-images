@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 instructions/github_governance_instructions.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: 0.3.0
+Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -51,6 +51,10 @@ Not covered:
 - The content of workflow files, which `.agents/skills/github-actions-security/SKILL.md` covers.
 - Application code, which the language-specific instructions and skills cover.
 - Provisioning of infrastructure outside GitHub, including the cloud roles a workflow assumes.
+- The configuration that steers an agent inside a project, meaning `CLAUDE.md`, `AGENTS.md`,
+  skills, hooks, and subagent definitions, which
+  `instructions/agent_configuration_instructions.md` covers. The argument is the same one this
+  document makes, applied to a different mechanism.
 
 ## The Repository Baseline
 
@@ -77,7 +81,9 @@ Every repository, whatever else the change touches:
 - The default workflow token is read-only, and the actions a workflow may call are restricted to
   an allowlist.
 - Releases are published from a protected tag by a workflow that authenticates with OIDC, not from
-  a moving branch and not with a long-lived token held as a secret.
+  a moving branch and not with a long-lived token held as a secret. The published artifact carries
+  a signature or a SLSA provenance file. Where the repository produces a package, a workflow step
+  publishes it to its registry rather than a person publishing it by hand.
 - Deploy keys are read-only, or the write access is stated and time-bounded.
 - A repository that is no longer maintained is archived rather than deleted, so its history stays
   auditable.
@@ -187,9 +193,16 @@ anyone collecting it.
 | Credentials are managed and rotated | Environment secrets, OIDC, secret scanning | Rotation record, secret scanning alert history |
 | Vulnerabilities are found and remediated | Code scanning, dependency alerts, stated thresholds | Alert history with time to remediation |
 | Configuration changes are traceable | Organization rulesets, audit log streaming | Audit log entries retained for the required period |
+| The configured controls are visible and in force from outside | OpenSSF Scorecard run on a schedule | Scorecard result history, with a grade per check |
 
 State which framework a control is claimed against. A control that satisfies an internal standard
 and no external one is still worth having, and saying so keeps the mapping honest.
+
+OpenSSF Scorecard is not a compliance framework, but it grades several of the controls above from
+outside the repository, so a scheduled run is a low-cost check that a mechanism is in force rather
+than only configured. The `github-repository-security` skill maps each Scorecard check to the
+mechanism that satisfies it, including the tier thresholds that award partial credit and the
+checks, such as project age and contributor spread, that configuration cannot move.
 
 ## Quality Checklist
 

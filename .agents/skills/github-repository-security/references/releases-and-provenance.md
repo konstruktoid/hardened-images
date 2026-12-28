@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-repository-security/references/releases-and-provenance.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: 0.3.0
+Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -20,6 +20,7 @@ cut from, or establishing that an artifact came from the source it claims.
 - Immutable releases
 - Signing commits and tags
 - Build provenance and attestations
+- Signed releases and packaging as an external check
 - What a consumer can verify
 - Checklist
 
@@ -95,6 +96,30 @@ verifies the source repository and workflow rather than trusting the file name. 
 attestation nobody verifies still helps, since it makes verification possible later without
 republishing.
 
+## Signed releases and packaging as an external check
+
+OpenSSF Scorecard grades two release properties from outside the repository.
+
+- **Signed-Releases** returns -1, meaning the check could not run, until the repository has
+  published its first GitHub release. The first release cut from the protected tag turns it into a
+  real score. It reaches 8 when every one of the last five releases carries a signature asset,
+  matched by extension: `*.sig`, `*.asc`, `*.minisig`, `*.sigstore.json`, and similar. It reaches
+  10 when every release carries a SLSA provenance file, `*.intoto.jsonl`. The provenance from
+  `actions/attest-build-provenance` satisfies the top tier: its `bundle-path` output is not named
+  `*.intoto.jsonl` by default, so rename the file to that extension before writing it into the
+  release assets in the publishing job.
+- **Packaging** reads workflow files and successful workflow runs rather than release data, so it
+  does not need a published release to score, and does not recur the way Signed-Releases does. It
+  is satisfied by a workflow that publishes to a package registry: a language hub through a
+  recognized publish action, or GitHub Packages. Scorecard's publish-action matcher has no pattern
+  for Ansible Galaxy or an `ansible-galaxy` command; a repository publishing there should verify
+  the Packaging result directly rather than assume the check recognizes that step, unless a
+  specific Scorecard version documents adding it. Keep the publish step in the release workflow
+  rather than a manual process, since the check reads the workflow.
+
+A repository that never tags a release scores nothing on Signed-Releases however well the
+publishing job is written.
+
 ## What a consumer can verify
 
 State in the repository's own documentation which of these a consumer can check, since a claim
@@ -120,4 +145,9 @@ behind it is advice the repository does not honor.
 - [ ] Immutable releases enabled where the platform supports it
 - [ ] Release tags signed, and commit signing required where adoption allows
 - [ ] An attestation generated and published with each artifact
+- [ ] At least one release published, so the external Signed-Releases check can run
+- [ ] Each of the last five releases carries a signature asset, or a `*.intoto.jsonl` provenance
+      file for the full external score
+- [ ] A publish step in the release workflow sends the package to a registry the external
+      packaging check recognizes
 - [ ] The repository documents what a consumer can verify, and every claim in it is checkable

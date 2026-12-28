@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-organization-governance/references/identity-and-access.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: 0.3.0
+Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -50,8 +50,12 @@ for anyone who can change a control, since the attacks that matter defeat one-ti
 
 ## Single sign-on
 
-Enforcing single sign-on puts membership under the identity provider, so a suspended employee
-loses access without a GitHub action. Two details decide whether the enforcement holds:
+Enforcing single sign-on puts authentication under the identity provider, so a suspended employee
+can no longer authenticate to the organization through it. It does not touch their GitHub account,
+and it does not remove them: the organization membership, their personal access
+tokens and their SSH and deploy keys survive the suspension, and revoking those stays an explicit
+offboarding action unless SCIM is provisioning the organization, which is the piece that turns a
+directory removal into a membership removal. Two details decide whether the enforcement holds:
 
 - Sessions and tokens created before enforcement need authorization against the identity provider,
   and unauthorized ones must be revoked rather than left.

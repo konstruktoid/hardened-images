@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/ansible/ansible-verification-loop/references/artifact-hygiene.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: 0.3.0
+Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -33,8 +33,11 @@ None of that appears in `git status`, and the build reports no warning.
 
 The relationship between the two lists is not equality:
 
-- Every `.gitignore` entry needs a `build_ignore` counterpart. It names local state, which belongs
-  in neither the repository nor the artifact.
+- Every `.gitignore` entry that is an exclusion pattern needs a `build_ignore` counterpart. It
+  names local state, which belongs in neither the repository nor the artifact. Comments and `!`
+  negations are the exception: neither exists in `build_ignore` syntax, so a comment is dropped
+  and a negation has to be resolved by narrowing the pattern it was re-including from, or by
+  leaving that pattern out.
 - `build_ignore` carries more than that. Tracked development files, such as `.github`,
   `ansible.cfg`, agent instructions and linter configuration, belong in the repository and are of
   no use to whoever installs the collection.

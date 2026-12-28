@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 instructions/bash_coding_instructions.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: 0.3.0
+Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -33,6 +33,10 @@ Two skills build on this document and are worth applying alongside it:
   (`.agents/skills/bash-testing/SKILL.md`), which covers discovering the repository's existing test
   layout, deciding when a test is required, and running the suite in a bounded verify loop. Test
   files are source, so the tooling baseline below applies to them as well.
+
+For how much code a change should add, apply `instructions/minimal_change_instructions.md`. Its
+reuse ladder generalizes the preference below for builtins and parameter expansion over an external
+process.
 
 ## Tooling
 

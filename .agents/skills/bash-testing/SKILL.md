@@ -25,8 +25,8 @@ capabilities:
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/bash/bash-testing/SKILL.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: 0.3.0
+Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -177,6 +177,9 @@ anything, is not an attempt.
 Never weaken a test, skip it, or delete an assertion to get a green run. If a test is wrong, fix
 the test and say why it was wrong.
 
+No hook enforces that rule here. `instructions/agent_configuration_instructions.md` covers
+which rules need a mechanism rather than prose alone, and where one belongs.
+
 ## Verification checklist
 
 - [ ] Existing test layout, framework, and conventions read before writing, and matched
@@ -203,6 +206,8 @@ installed copy.
 
 - `instructions/bash_coding_instructions.md`: the `shellcheck`, `bash -n`, and formatter baseline,
   which applies to test code as well.
+- `instructions/agent_configuration_instructions.md`: choosing between an instruction and a hook,
+  for the rules above that must hold every time rather than most of the time.
 - `.agents/skills/bash-secure-scripting/SKILL.md`: for security-relevant changes, whose rejection,
   cleanup, and failure paths need coverage.
 - bats-core, [documentation](https://bats-core.readthedocs.io/) and the
