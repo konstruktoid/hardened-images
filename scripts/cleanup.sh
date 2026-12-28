@@ -57,6 +57,17 @@ systemd-tmpfiles --remove
 find /etc/apt/sources.list.d -maxdepth 1 -type f -name '*.list' -print -delete
 
 KERNEL_RELEASE="$(uname -r)"
+NEWEST_KERNEL="$(
+  dpkg-query --show --showformat='${db:Status-Abbrev}\t${Package}\n' 'linux-image-[0-9]*' \
+    | awk -F'\t' '$1 ~ /^ii/ { sub(/^linux-image-/, "", $2); print $2 }' \
+    | sort --version-sort | tail -n 1
+)"
+
+if [ "${KERNEL_RELEASE}" != "${NEWEST_KERNEL}" ]; then
+  printf 'error: running kernel %s, but the newest installed is %s; the purge below would remove it\n' \
+    "${KERNEL_RELEASE}" "${NEWEST_KERNEL}" >&2
+  exit 1
+fi
 
 purge_matching 'linux-headers' "${KERNEL_RELEASE}"
 purge_matching 'linux-image-.*-generic' "${KERNEL_RELEASE}"

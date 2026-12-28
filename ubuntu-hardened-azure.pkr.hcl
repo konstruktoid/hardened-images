@@ -164,6 +164,18 @@ build {
   name    = "hardened-azure"
   sources = ["source.azure-arm.hardened"]
 
+  # The uploads have to come after this provisioner, since the reboot empties /tmp.
+  provisioner "shell" {
+    environment_vars  = local.provisioner_env
+    execute_command   = local.sudo_command
+    use_env_var_file  = true
+    expect_disconnect = true
+    remote_folder     = "/var/tmp"
+    # 143 is SIGTERM, which the reboot sends to the script when it ends the session.
+    valid_exit_codes = [0, 143]
+    scripts          = ["${path.root}/scripts/upgrade.sh"]
+  }
+
   provisioner "file" {
     sources     = ["config/ansible.cfg", "config/local.yml", "config/requirements.yml"]
     destination = "/tmp/"
