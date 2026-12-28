@@ -354,8 +354,8 @@ removes. To move to a newer one, verify its checksum file and then update
 release="https://cloud-images.ubuntu.com/resolute/<date>"
 curl -fsSO "${release}/SHA256SUMS" -fsSO "${release}/SHA256SUMS.gpg"
 gpgv --keyring /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg \
-  SHA256SUMS.gpg SHA256SUMS
-grep 'server-cloudimg-amd64.img$' SHA256SUMS
+  SHA256SUMS.gpg SHA256SUMS \
+  && grep 'server-cloudimg-amd64.img$' SHA256SUMS
 ```
 
 The templates pass the tool versions to the provisioning scripts as environment
@@ -377,8 +377,9 @@ those defaults in sync with it.
 `config/requirements.yml` pins `konstruktoid.hardening` itself together with
 every collection it depends on, transitively. The templates upload it and
 `scripts/hardening.sh` installs the whole file with `--no-deps` before
-reinstalling the collection at the template's tag, so `ansible-galaxy` never
-resolves a collection from a mutable ref at build time. The `ansible-lint` job
+reinstalling the collection at the template's tag, so `ansible-galaxy` installs
+only the listed versions. The pins are Git tags, which upstream can move, not
+commit hashes. The `ansible-lint` job
 in CI installs the same file, which is what makes the collection's roles
 resolvable when the playbook is linted. Bumping the collection version means
 checking that file against the upstream `galaxy.yml` and `requirements.yml` for
