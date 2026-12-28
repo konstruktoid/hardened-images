@@ -64,14 +64,14 @@ NEWEST_KERNEL="$(
 )"
 
 if [ "${KERNEL_RELEASE}" != "${NEWEST_KERNEL}" ]; then
-  printf 'error: running kernel %s, but the newest installed is %s; the purge below would remove it\n' \
+  printf 'error: running kernel %s, but the newest installed is %s; keeping all kernels\n' \
     "${KERNEL_RELEASE}" "${NEWEST_KERNEL}" >&2
-  exit 1
+else
+  purge_matching 'linux-headers' "${KERNEL_RELEASE}"
+  purge_matching 'linux-image-.*-generic' "${KERNEL_RELEASE}"
+  purge_matching 'linux-modules-.*-generic' "${KERNEL_RELEASE}"
 fi
 
-purge_matching 'linux-headers' "${KERNEL_RELEASE}"
-purge_matching 'linux-image-.*-generic' "${KERNEL_RELEASE}"
-purge_matching 'linux-modules-.*-generic' "${KERNEL_RELEASE}"
 purge_matching 'linux-source'
 purge_matching '-doc$'
 purge_matching '-dev(:[a-z0-9]+)?$'
@@ -181,6 +181,11 @@ _EOF_
 rm -vf /root/.*history
 
 fstrim -av || printf 'warning: fstrim did not complete\n' >&2
+
+# Fail only here, so that a failed build still has its keys and cloud-init state removed.
+if [ "${KERNEL_RELEASE}" != "${NEWEST_KERNEL}" ]; then
+  exit 1
+fi
 
 if [ "${POWEROFF_AFTER_CLEANUP}" = "true" ]; then
   systemd-run --collect --unit=packer-poweroff --on-active=30 \

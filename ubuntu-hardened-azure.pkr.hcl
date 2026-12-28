@@ -171,9 +171,7 @@ build {
     use_env_var_file  = true
     expect_disconnect = true
     remote_folder     = "/var/tmp"
-    # 143 is SIGTERM, which the reboot sends to the script when it ends the session.
-    valid_exit_codes = [0, 143]
-    scripts          = ["${path.root}/scripts/upgrade.sh"]
+    scripts           = ["${path.root}/scripts/upgrade.sh"]
   }
 
   provisioner "file" {
