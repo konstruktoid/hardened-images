@@ -3,7 +3,7 @@ packer {
 
   required_plugins {
     qemu = {
-      version = "~> 1.1.6"
+      version = "~> 1.1.8"
       source  = "github.com/hashicorp/qemu"
     }
     vagrant = {
@@ -75,13 +75,13 @@ variable "qemu_efi_firmware_vars" {
 
 variable "hardening_collection_version" {
   type        = string
-  default     = "v0.6.0"
+  default     = "v0.7.0"
   description = "Tag of konstruktoid/ansible-collection-hardening to provision with. Must match the default in scripts/hardening.sh."
 }
 
 variable "syft_version" {
   type        = string
-  default     = "v1.46.0"
+  default     = "v1.58.0"
   description = "Tag of anchore/syft used to generate the SBOM."
 }
 

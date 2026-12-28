@@ -3,7 +3,7 @@ packer {
 
   required_plugins {
     azure = {
-      version = "~> 2.5.0"
+      version = "~> 2.6.5"
       source  = "github.com/hashicorp/azure"
     }
   }
@@ -106,13 +106,13 @@ variable "password" {
 
 variable "hardening_collection_version" {
   type        = string
-  default     = "v0.6.0"
+  default     = "v0.7.0"
   description = "Tag of konstruktoid/ansible-collection-hardening to provision with. Must match the default in scripts/hardening.sh."
 }
 
 variable "syft_version" {
   type        = string
-  default     = "v1.46.0"
+  default     = "v1.58.0"
   description = "Tag of anchore/syft used to generate the SBOM."
 }
 
