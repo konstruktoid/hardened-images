@@ -18,8 +18,11 @@ capabilities:
     - make
     - mktemp
     - molecule
+    - pgrep
+    - pkill
     - setsid
     - tar
+    - timeout
     - tox
   paths:
     - "instructions/"
@@ -31,8 +34,8 @@ capabilities:
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/ansible/ansible-verification-loop/SKILL.md
-Upstream ref: 0.3.0
-Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
+Upstream ref: v0.4.0
+Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -160,55 +163,65 @@ one project's layout.
   verifies in containers/VMs across the platforms the role/collection claims to support, including
   an idempotence check.
 - A full cycle can run for tens of minutes, long enough to outlive the process the agent starts it
-  from. Detach it so the run does not depend on whatever is watching it, bound it with a deadline so
-  a hung run cannot run forever, and poll for a sentinel file rather than for the watcher:
+  from. Detach it, enforce the deadline inside the detached session so that it holds when the
+  watcher dies, and poll for a sentinel file rather than for the watcher:
 
   ```sh
+  run_timeout=<seconds>
   run_dir="$(mktemp -d -t ansible-verify-XXXXXXXX)"
-  setsid bash -c "echo \$\$ > \"${run_dir}/run.pgid\"; <test entry point> > \"${run_dir}/run.log\" 2>&1; echo \$? > \"${run_dir}/run.done\"" \
-    < /dev/null > /dev/null 2>&1 &
-  launcher_pid=$!
-  startup_deadline=$(( $(date +%s) + 10 ))
-  while [ ! -s "${run_dir}/run.pgid" ]; do
-    if [ "$(date +%s)" -ge "${startup_deadline}" ]; then
-      echo "timed out waiting for run.pgid" >&2
-      kill -TERM "${launcher_pid}" 2>/dev/null
-      break
-    fi
-    sleep 0.1
-  done
-  run_pgid="$(cat "${run_dir}/run.pgid" 2>/dev/null || true)"
+  printf '%s\n' "${PWD}" > "${run_dir}/run.project"
+  setsid --fork bash -c '
+    mkdir "$1/run.started" || exit 1
+    echo "$$" > "$1/run.sid"
+    status=0
+    timeout --kill-after=60 "$2" <test entry point> > "$1/run.log" 2>&1 || status=$?
+    while pgrep -s "$$" > "$1/run.left"; grep -qvx "$$" "$1/run.left"; do
+      while read -r pid; do
+        [ "$pid" = "$$" ] || kill -KILL "$pid" || true
+      done < "$1/run.left"
+      sleep 0.1
+    done
+    echo "$status" > "$1/run.done"
+  ' _ "${run_dir}" "${run_timeout}" < /dev/null > /dev/null 2>&1
+  for _ in {1..100}; do [ -d "${run_dir}/run.started" ] && break; sleep 0.1; done
+  if mkdir "${run_dir}/run.started" 2> /dev/null; then
+    echo "test run did not start" >&2
+    false
+  fi
   ```
 
-  Read the group id from `run.pgid`, written by `$$` from inside the new session, rather than from
-  `$!` on the `setsid` launcher: `setsid` forks before calling `setsid()` when it is already a
-  process-group leader, and when that happens `$!` names the launcher, not the process that actually
-  becomes the group leader. `setsid` makes that leader's pgid the process group for everything the
-  run spawns, so `kill -TERM -- "-${run_pgid}"` (and `kill -KILL -- "-${run_pgid}"` if it survives a
-  short grace period) reaches the whole group, not just the shell. Bound the wait for `run.pgid`
-  itself: a `setsid` or `bash` that fails to launch never writes the file, and polling it with no
-  deadline hangs the whole verification indefinitely. The startup loop above waits only on that
-  deadline, not on whether the launcher process is still alive: `setsid` forks and its parent exits
-  immediately whenever the caller is already a process-group leader, so a launcher that has already
-  exited can be the ordinary sign of a run that just started rather than one that failed. Breaking
-  out on that exit would abandon a test that is still running and let a retry launch a second one
-  alongside it, so only the deadline elapsing counts as a failed attempt. Only once `run_pgid` is
-  confirmed does the runtime deadline below begin; a slow launcher does not eat into the test entry
-  point's own budget. Poll `${run_dir}/run.done`
-  against a deadline sized to the test entry point's own documented runtime with headroom, and read
-  `${run_dir}/run.log`. The directory has to come from `mktemp -d` rather than from the working
-  directory, because a run started from inside the repository would otherwise write both files into
-  the tree the same step checks for leftovers. If the deadline passes without `run.done`, kill the
-  process group, treat the attempt as failed, and count it against the attempt budget in step 7
-  before relaunching. A blind relaunch spends the full cycle again and risks two runs racing on
-  the same containers or VMs.
+  Size `run_timeout` to the entry point's own documented runtime with headroom. `timeout` runs one
+  command, so put a compound entry point in a script outside the repository and name that.
 
-  The poller dying is not the run dying. When a watcher is killed, look for the still-running
-  process and for the sentinel before relaunching anything. The name template is what makes that
-  possible after `${run_dir}` is lost with the shell that held it: a replacement watcher finds the
-  run by globbing `ansible-verify-*` under the temporary directory, and takes the newest match
-  with no `run.done` in it as a run still going. Keep the log and sentinel out of the
-  repository, and remember the log carries the machine detail described in step 9.
+  Whichever side creates `run.started` first decides the attempt. If the launcher creates it after
+  ten seconds, a child that starts late exits before it runs anything, so a retry cannot overlap it.
+  That is a failed attempt, and the snippet returns nonzero.
+
+  Poll `${run_dir}/run.done`, which holds the exit status, and read `${run_dir}/run.log`. Status 124
+  or 137 means the deadline stopped the run. The loop before it ends whatever the run left in its
+  session, including a process that ignored `TERM`, so `run.done` also means the session is clear.
+  Stop polling two minutes after `run_timeout` has passed, or once
+  `pgrep -s "$(cat "${run_dir}/run.sid")"` finds nothing and `run.done` is still missing. To stop a
+  run early, use `pkill -TERM -s "$(cat "${run_dir}/run.sid")"`, then the same command with `-KILL`.
+  Count a run that timed out, was stopped, or never wrote `run.done` against the attempt budget in
+  step 7 before relaunching. A blind relaunch spends the full cycle again and risks two runs racing
+  on the same containers or VMs.
+
+  The directory has to come from `mktemp -d` rather than from the working directory, because a run
+  started from inside the repository would otherwise write these files into the tree the same step
+  checks for leftovers.
+
+  The poller dying is not the run dying. If `${run_dir}` is lost with the shell that held it, find
+  this repository's runs before relaunching anything, from the directory the run started in:
+
+  ```sh
+  grep -lxF -- "${PWD}" "$(dirname "$(mktemp -u)")"/ansible-verify-*/run.project
+  ```
+
+  Take the newest match. Without `run.done` it is still going, unless its session has no processes
+  left. With `run.done` it has finished, and its result counts only if nothing in the repository
+  changed after it started. Keep the log and sentinel out of the repository, and remember the log
+  carries the machine detail described in step 9.
 - If invoking `molecule test` / `ansible-test` directly instead of through the repo's wrapper,
   perform first what the wrapper would otherwise have performed: install `requirements.yml`, and
   always run `ansible-lint` as its own separate step. Molecule's own `lint` subcommand was removed

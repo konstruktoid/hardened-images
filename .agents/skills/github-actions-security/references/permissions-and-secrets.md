@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-actions-security/references/permissions-and-secrets.md
-Upstream ref: 0.3.0
-Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
+Upstream ref: v0.4.0
+Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 

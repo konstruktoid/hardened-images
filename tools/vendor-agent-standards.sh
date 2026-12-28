@@ -3,8 +3,8 @@ set -euo pipefail
 
 UPSTREAM_URL="https://github.com/konstruktoid/agent-instructions-skills"
 
-DEFAULT_UPSTREAM_REF="0.3.0"
-DEFAULT_UPSTREAM_COMMIT="3fd7640b7d4fd07a725453cdbf79b3819861ed27"
+DEFAULT_UPSTREAM_REF="v0.4.0"
+DEFAULT_UPSTREAM_COMMIT="808bc1736c7970c4e083b99e3e48d32d9c0f135f"
 
 UPSTREAM_REF="${1:-${DEFAULT_UPSTREAM_REF}}"
 UPSTREAM_COMMIT_EXPECTED="${2:-}"
@@ -30,8 +30,10 @@ SKILLS=(
 )
 
 INSTRUCTIONS=(
+  "agent_configuration_instructions.md"
   "bash_coding_instructions.md"
   "github_governance_instructions.md"
+  "minimal_change_instructions.md"
   "written_language_instructions.md"
 )
 

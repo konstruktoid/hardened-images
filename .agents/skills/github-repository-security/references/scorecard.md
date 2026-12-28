@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-repository-security/references/scorecard.md
-Upstream ref: 0.3.0
-Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
+Upstream ref: v0.4.0
+Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -42,7 +42,10 @@ mechanism now and the score follows as history accumulates under it.
 ## Running the check
 
 Resolve the current Scorecard release rather than recalling a version. Run it against the
-repository with a token that can read repository administration, and record which version ran:
+repository with a token that can read repository administration, and record which version ran.
+Export the token as `GITHUB_TOKEN` first, because `gh auth login` does not set that variable. Use a
+fine-grained, read-only token limited to the repository, since the container receives everything the
+token can do:
 
 ```sh
 gh api repos/ossf/scorecard/releases/latest --jq .tag_name
@@ -115,14 +118,15 @@ heaviest deduction in the check.
   administrators, so a direct push by a maintainer cannot bypass the record.
 - Route every change through a pull request, including a maintainer's own and a bot's. A commit
   pushed straight to the default branch is an unreviewed changeset to this check.
-- Dependabot and other bot pull requests count as reviewed only when a human approves them before
-  merge, or an automerge rule records an approval. Left to merge themselves, they are unreviewed
-  bot changesets and deduct from the score.
+- An approved Dependabot or other bot pull request is left out of the count, so it neither raises
+  nor lowers the score. One merged without an approval counts as an unreviewed changeset and
+  deducts from it.
 
 ## Signed-Releases and Packaging need real releases
 
-- **Signed-Releases returns -1** when the repository has published no GitHub release. The first
-  release raises it from "could not run" into a real score, so cut releases from the protected tag
+- **Signed-Releases returns -1** when no recent GitHub release has an uploaded asset. The source
+  archives GitHub generates do not count. The first release with an uploaded asset raises it from
+  "could not run" into a real score, so cut releases from the protected tag
   as [releases-and-provenance.md](releases-and-provenance.md) describes. It **reaches 8** when
   every one of the last five releases carries a signature asset (`*.sig`, `*.asc`, `*.minisig`,
   `*.sigstore.json`, and similar), and **10** when every release carries a SLSA provenance file

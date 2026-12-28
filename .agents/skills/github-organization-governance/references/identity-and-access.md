@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-organization-governance/references/identity-and-access.md
-Upstream ref: 0.3.0
-Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
+Upstream ref: v0.4.0
+Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -53,9 +53,11 @@ for anyone who can change a control, since the attacks that matter defeat one-ti
 Enforcing single sign-on puts authentication under the identity provider, so a suspended employee
 can no longer authenticate to the organization through it. It does not touch their GitHub account,
 and it does not remove them: the organization membership, their personal access
-tokens and their SSH and deploy keys survive the suspension, and revoking those stays an explicit
+tokens and their SSH keys survive the suspension, and revoking those stays an explicit
 offboarding action unless SCIM is provisioning the organization, which is the piece that turns a
-directory removal into a membership removal. Two details decide whether the enforcement holds:
+directory removal into a membership removal. Deploy keys need explicit revocation in either case: a
+deploy key belongs to the repository, so it stays active after the person who created it is removed.
+Two details decide whether the enforcement holds:
 
 - Sessions and tokens created before enforcement need authorization against the identity provider,
   and unauthorized ones must be revoked rather than left.
@@ -131,6 +133,8 @@ Removal from the identity provider is the start rather than the end:
 
 - Confirm the account lost organization membership and every repository grant.
 - Revoke tokens, SSH keys, and authorized apps tied to the account.
+- Revoke or rotate every deploy key whose private half the person held. Removing the account does
+  not deactivate it.
 - Reassign or remove the machine identities the person owned, since an unowned automation
   credential is the one nobody will notice.
 - Transfer ownership of repositories held in a personal account that the organization depends on.
@@ -149,5 +153,5 @@ Removal from the identity provider is the start rather than the end:
 - [ ] Machine identities are apps or OIDC where possible, and every remaining token is
       fine-grained, expiring, and owned
 - [ ] Access reviews produce a decision per grant and record what was revoked
-- [ ] Offboarding covers tokens, keys, authorized apps, owned automation, and personal-account
-      repositories the organization depends on
+- [ ] Offboarding covers tokens, SSH keys, deploy keys, authorized apps, owned automation, and
+      personal-account repositories the organization depends on

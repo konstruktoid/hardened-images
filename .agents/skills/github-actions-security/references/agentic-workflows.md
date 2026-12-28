@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-actions-security/references/agentic-workflows.md
-Upstream ref: 0.3.0
-Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
+Upstream ref: v0.4.0
+Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -70,20 +70,21 @@ interpolated into a script, it is read as the instruction to follow.
   `COLLABORATOR` covers anyone invited to the repository, read and triage access included, and
   `MEMBER` means membership of the owning organization, which implies nothing about this
   repository. Where the job holds a write token and a model credential, resolve the actual
-  permission with `gh api repos/OWNER/REPO/collaborators/USER/permission --jq .role_name` and
-  require `write` or `admin`. That call needs a token with push access, so the gate job carries
-  `contents: write` or a separate installation token, which is a real cost to weigh against the
-  gate it buys. Read `role_name` rather than `permission`, since a custom role collapses to
-  `write` in the latter.
+  permission with `gh api repos/OWNER/REPO/collaborators/USER/permission --jq .permission` and
+  require `write` or `admin`. Read `permission` rather than `role_name`: it maps `maintain` to
+  `write`, `triage` to `read`, and a custom role to its base access, while `role_name` returns a
+  name the gate would have to know in advance. The call needs only read access to repository
+  metadata, so do not grant the gate job `contents: write` for it.
 - Scope the trigger as narrowly as the event allows. `issue_comment` with `types: [created]` keeps
   an edited comment from firing a second run, and `github.event.issue.pull_request` is what
   distinguishes a pull request comment from an issue comment.
-- A label applied by a maintainer is a stronger start signal than a comment, because applying it
-  already requires write access. The pull request it fires on still carries a title and a body the
-  fork wrote, so the gain is in who starts the run rather than in what the run then reads. A fork
-  `pull_request` run gets a read-only token and no secrets, so the workable shape is
-  `pull_request_target` on `types: [labeled]` with no checkout of fork code, or the two-workflow
-  split in [untrusted-input.md](untrusted-input.md).
+- A label is a stronger start signal than a comment, because applying one requires triage access or
+  a custom role that grants it. It does not prove write access, so check the permission of
+  `github.event.sender.login` as above before the agent runs. The pull request it fires on still
+  carries a title and a body the fork wrote, so the gain is in who starts the run rather than in
+  what the run then reads. A fork `pull_request` run gets a read-only token and no secrets, so the
+  workable shape is `pull_request_target` on `types: [labeled]` with no checkout of fork code, or
+  the two-workflow split in [untrusted-input.md](untrusted-input.md).
 - The unconditional rule in [untrusted-input.md](untrusted-input.md) stands: do not check out the
   pull request head in a `pull_request_target` job. An agent step compounds it, because the fork's
   files can address the agent directly.
@@ -131,7 +132,9 @@ interpolated into a script, it is read as the instruction to follow.
   allowlist, because every other entry is then reachable through the shell.
 - No privileged step may follow the agent step in the same job. An agent with any shell can append
   to `$GITHUB_ENV`, `$GITHUB_OUTPUT`, or `$GITHUB_PATH`, which changes the environment of every
-  later step, including one a reviewer read as safe.
+  later step, including one a reviewer read as safe. Overriding those variables in the later step
+  does not help, because a `BASH_ENV` value already written to `$GITHUB_ENV` makes Bash run a file
+  of the agent's choosing before the step's first line. Put the privileged step in a separate job.
 - Set `persist-credentials: false` on the checkout. The default leaves the token in `.git/config`,
   where an agent with a file read tool finds a credential that no audit of `env:` would show.
 - Run on a hosted or ephemeral runner. A self-hosted runner with a persistent workspace lets one
@@ -206,10 +209,13 @@ its own workflow whatever credential it comments with.
   but a personal access token yields type `User`, and that is the case that both loops and carries
   a person's full permissions. Test `github.event.comment.user.login` against the automation's
   account.
-- Set `concurrency` keyed on the pull request. Without `cancel-in-progress` it serializes a burst
-  rather than stopping a loop, and [scalability.md](scalability.md) warns against cancelling a run
-  that leaves partial state, which is what an agent mid-push is. Decide which of the two the
-  workflow needs.
+- Set `concurrency` keyed on the pull request. Without `cancel-in-progress` it keeps one run in
+  progress and one pending, and a newer run replaces the pending one, so comments in a burst can go
+  unprocessed. `queue: max` holds up to 100 pending runs and cancels any beyond that, and it cannot
+  be combined with `cancel-in-progress: true`. Where every comment must be handled, have each run
+  also look for comments that earlier runs missed. Neither the default nor `queue: max` stops a
+  loop, and [scalability.md](scalability.md) warns against cancelling a run that leaves partial
+  state, which is what an agent mid-push is. Decide which behavior the workflow needs.
 
 ## Checklist
 
@@ -225,8 +231,8 @@ its own workflow whatever credential it comments with.
 - [ ] The agent's identity cannot push to a protected branch, is not a ruleset bypass actor, and
       holds no Workflows permission or `workflow` scope
 - [ ] Tool allowlist names permitted commands and does not grant a general shell
-- [ ] No privileged step follows the agent step in the same job, or that step overrides
-      `GITHUB_ENV`, `GITHUB_OUTPUT`, and `GITHUB_PATH` in its own `env:`
+- [ ] No privileged step follows the agent step in the same job; privileged steps run in a separate
+      job
 - [ ] Ephemeral runner, egress allowlist applied, and `timeout-minutes` set
 - [ ] No `id-token: write` and no `actions: write` on the agent job
 - [ ] Agent configuration is pinned outside the workspace, or the checkout's own agent files are

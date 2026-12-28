@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-repository-security/references/releases-and-provenance.md
-Upstream ref: 0.3.0
-Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
+Upstream ref: v0.4.0
+Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -101,13 +101,13 @@ republishing.
 OpenSSF Scorecard grades two release properties from outside the repository.
 
 - **Signed-Releases** returns -1, meaning the check could not run, until the repository has
-  published its first GitHub release. The first release cut from the protected tag turns it into a
-  real score. It reaches 8 when every one of the last five releases carries a signature asset,
-  matched by extension: `*.sig`, `*.asc`, `*.minisig`, `*.sigstore.json`, and similar. It reaches
-  10 when every release carries a SLSA provenance file, `*.intoto.jsonl`. The provenance from
-  `actions/attest-build-provenance` satisfies the top tier: its `bundle-path` output is not named
-  `*.intoto.jsonl` by default, so rename the file to that extension before writing it into the
-  release assets in the publishing job.
+  published a GitHub release with an uploaded asset. The source archives GitHub generates do not
+  count. The first such release cut from the protected tag turns it into a real score. It reaches 8
+  when every one of the last five releases carries a signature asset, matched by extension: `*.sig`,
+  `*.asc`, `*.minisig`, `*.sigstore.json`, and similar. It reaches 10 when every release carries a
+  SLSA provenance file, `*.intoto.jsonl`. The provenance from `actions/attest-build-provenance`
+  satisfies the top tier: its `bundle-path` output is not named `*.intoto.jsonl` by default, so
+  rename the file to that extension before writing it into the release assets in the publishing job.
 - **Packaging** reads workflow files and successful workflow runs rather than release data, so it
   does not need a published release to score, and does not recur the way Signed-Releases does. It
   is satisfied by a workflow that publishes to a package registry: a language hub through a

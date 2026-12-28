@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-organization-governance/references/policies.md
-Upstream ref: 0.3.0
-Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
+Upstream ref: v0.4.0
+Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -105,7 +105,13 @@ gh api orgs/ORG/actions/permissions/workflow
   suits the risk appetite, and an explicit allowlist of everything else. Adding an action then
   becomes a policy change with a reviewer, which is the point.
 - Require actions to be pinned to a SHA where the policy supports it, which closes the gap between
-  an allowlisted repository and the code it serves today.
+  an allowlisted repository and the code it serves today. It does not check that the SHA belongs to
+  that repository rather than to a fork of it.
+- Consider the "Require lockfile" policy, which blocks targeted workflows that are not onboarded to
+  the repository's lockfile. An onboarded workflow's run rejects a locked commit that is not reachable
+  from its recorded branch or tag in the action's repository, which closes the fork gap above. Tag
+  entries in the allowlist stop matching onboarded workflows, and a called reusable workflow that is
+  not onboarded in its own repository blocks its caller, so plan for both before enabling it.
 - Set the default workflow token to read-only for the organization, so a repository has to grant
   permissions deliberately.
 - Require approval for workflows from all outside contributors rather than only first-time ones. A

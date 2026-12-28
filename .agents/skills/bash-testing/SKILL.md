@@ -25,8 +25,8 @@ capabilities:
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/bash/bash-testing/SKILL.md
-Upstream ref: 0.3.0
-Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
+Upstream ref: v0.4.0
+Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -119,6 +119,9 @@ Beyond the happy path, which is usually the least interesting case:
   run.
 - **Reruns.** Run the script twice and assert the second run is a success and changes nothing, for
   anything meant to be idempotent.
+- **Equivalence.** For a rewrite, run the old and new script on the same inputs and compare
+  output and exit status, after normalizing what does not matter and listing each intended
+  difference.
 
 Stub an external command by putting a directory first in `PATH` inside the test, with an
 executable of that name, rather than by editing the script for testability:
@@ -144,6 +147,11 @@ Keep every test independent: its own temporary directory, no shared mutable stat
 assumptions, no network access, no dependence on wall-clock time, and nothing written outside the
 temporary directory. Never test a destructive script against real paths; give it a scratch
 directory and assert on what is left.
+
+Never answer a flaky test by skipping it, adding a `sleep`, or rerunning until it passes. Find the
+cause: shared state, ordering, time, or a race. If the cause cannot be found within the verify
+loop's bound, stop and report the failure; delete the test only with the user's approval and
+replacement coverage.
 
 Keep the machine out of the test. A home-directory path, username, hostname, or real email address
 in a fixture or an expected value is both a test that passes on one machine and information the
@@ -195,6 +203,8 @@ which rules need a mechanism rather than prose alone, and where one belongs.
 - [ ] `shellcheck` and `bash -n` clean on the test files too
 - [ ] Tests are independent of ordering, network access, wall-clock time, and anything outside
       their own temporary directory
+- [ ] No flaky test was skipped, slept around, or rerun to green; each was fixed, or the
+      failure was reported with the verify loop's output
 - [ ] No home-directory path, username, hostname, or real email address in test code, fixtures, or
       committed output
 

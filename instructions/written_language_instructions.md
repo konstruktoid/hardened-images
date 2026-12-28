@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 instructions/written_language_instructions.md
-Upstream ref: 0.3.0
-Upstream commit: 3fd7640b7d4fd07a725453cdbf79b3819861ed27
+Upstream ref: v0.4.0
+Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -157,8 +157,8 @@ specific to that context.
   code references reads as a generated change log. State the change and let the diff carry the
   file list.
 - A gate that rejects a short or absent pull request description conflicts with the guidance to
-  omit a body the title already covers. Where such a gate is in force, add one sentence of
-  rationale rather than padding the body to clear a length threshold.
+  omit a body the title already covers. Where such a gate is in force, add rationale
+  until the body meets the configured minimum, and do not pad it with filler.
 
 ## Word Choice
 
