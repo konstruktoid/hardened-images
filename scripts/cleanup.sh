@@ -57,10 +57,21 @@ systemd-tmpfiles --remove
 find /etc/apt/sources.list.d -maxdepth 1 -type f -name '*.list' -print -delete
 
 KERNEL_RELEASE="$(uname -r)"
+NEWEST_KERNEL="$(
+  dpkg-query --show --showformat='${db:Status-Abbrev}\t${Package}\n' 'linux-image-[0-9]*' \
+    | awk -F'\t' '$1 ~ /^ii/ { sub(/^linux-image-/, "", $2); print $2 }' \
+    | sort --version-sort | tail -n 1
+)"
 
-purge_matching 'linux-headers' "${KERNEL_RELEASE}"
-purge_matching 'linux-image-.*-generic' "${KERNEL_RELEASE}"
-purge_matching 'linux-modules-.*-generic' "${KERNEL_RELEASE}"
+if [ "${KERNEL_RELEASE}" != "${NEWEST_KERNEL}" ]; then
+  printf 'error: running kernel %s, but the newest installed is %s; keeping all kernels\n' \
+    "${KERNEL_RELEASE}" "${NEWEST_KERNEL}" >&2
+else
+  purge_matching 'linux-headers' "${KERNEL_RELEASE}"
+  purge_matching 'linux-image-.*-generic' "${KERNEL_RELEASE}"
+  purge_matching 'linux-modules-.*-generic' "${KERNEL_RELEASE}"
+fi
+
 purge_matching 'linux-source'
 purge_matching '-doc$'
 purge_matching '-dev(:[a-z0-9]+)?$'
@@ -170,6 +181,11 @@ _EOF_
 rm -vf /root/.*history
 
 fstrim -av || printf 'warning: fstrim did not complete\n' >&2
+
+# Fail only here, so that a failed build still has its keys and cloud-init state removed.
+if [ "${KERNEL_RELEASE}" != "${NEWEST_KERNEL}" ]; then
+  exit 1
+fi
 
 if [ "${POWEROFF_AFTER_CLEANUP}" = "true" ]; then
   systemd-run --collect --unit=packer-poweroff --on-active=30 \

@@ -108,6 +108,11 @@ Syft release. It also installs Ubuntu package updates and the current
 `ansible-core` release from PyPI, neither of which is pinned, so two builds from
 the same commit can differ.
 
+[scripts/upgrade.sh](./scripts/upgrade.sh) runs first: it installs the package
+updates and reboots into the newest kernel, because `scripts/cleanup.sh` removes
+every other one. The build fails if a newer kernel than the running one is
+installed at cleanup.
+
 The build VM gets 4 GB of memory (`var.memory`); with 2 GB the Syft SBOM scan is
 killed and the build fails.
 
@@ -311,7 +316,8 @@ project Vagrantfile on other distributions, and give each machine its own
 │   ├── azure.sh          # Azure-specific image preparation
 │   ├── cleanup.sh        # Strips build leftovers; must always run last
 │   ├── hardening.sh      # Runs the Ansible provisioning step
-│   └── sbom.sh           # Generates SPDX and CycloneDX SBOMs with Syft
+│   ├── sbom.sh           # Generates SPDX and CycloneDX SBOMs with Syft
+│   └── upgrade.sh        # Upgrades packages and reboots; must always run first
 ├── SECURITY.md
 ├── tools
 │   └── vendor-agent-standards.sh  # Re-vendors instructions/ and .agents/skills

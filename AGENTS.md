@@ -82,6 +82,10 @@ so the playbook's role list is the hardening scope.
   image deliberately keeps cloud-init and Ubuntu's `default_user`, so deployment
   user data without a `users` list grants `ubuntu` passwordless `sudo`;
   `README.md` documents this under "Deploying with cloud-init".
+- `scripts/upgrade.sh` — upgrades all packages and reboots; must run first, before
+  the file uploads, because the reboot empties `/tmp`. `scripts/cleanup.sh` purges
+  every kernel except the running one, so without the reboot it removes the
+  upgraded kernel together with the metapackage that tracks kernel updates.
 - `scripts/hardening.sh` — waits for cloud-init to settle, then invokes the
   Ansible provisioning step.
   `scripts/cleanup.sh` — strips the ephemeral Packer SSH keypair and resets
