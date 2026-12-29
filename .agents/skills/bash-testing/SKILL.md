@@ -25,8 +25,8 @@ capabilities:
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/bash/bash-testing/SKILL.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -119,6 +119,9 @@ Beyond the happy path, which is usually the least interesting case:
   run.
 - **Reruns.** Run the script twice and assert the second run is a success and changes nothing, for
   anything meant to be idempotent.
+- **Equivalence.** For a rewrite, run the old and new script on the same inputs, each from its own
+  copy of the same starting state. Compare output, exit status, changed files, and the calls made to
+  stubbed commands, after normalizing what does not matter and listing each intended difference.
 
 Stub an external command by putting a directory first in `PATH` inside the test, with an
 executable of that name, rather than by editing the script for testability:
@@ -144,6 +147,11 @@ Keep every test independent: its own temporary directory, no shared mutable stat
 assumptions, no network access, no dependence on wall-clock time, and nothing written outside the
 temporary directory. Never test a destructive script against real paths; give it a scratch
 directory and assert on what is left.
+
+Never answer a flaky test by skipping it, adding a `sleep`, or rerunning until it passes. Find the
+cause: shared state, ordering, time, or a race. If the cause cannot be found within the verify
+loop's bound, stop and report the failure; delete the test only with the user's approval and
+replacement coverage.
 
 Keep the machine out of the test. A home-directory path, username, hostname, or real email address
 in a fixture or an expected value is both a test that passes on one machine and information the
@@ -177,6 +185,9 @@ anything, is not an attempt.
 Never weaken a test, skip it, or delete an assertion to get a green run. If a test is wrong, fix
 the test and say why it was wrong.
 
+No hook enforces that rule here. `instructions/agent_configuration_instructions.md` covers
+which rules need a mechanism rather than prose alone, and where one belongs.
+
 ## Verification checklist
 
 - [ ] Existing test layout, framework, and conventions read before writing, and matched
@@ -192,6 +203,8 @@ the test and say why it was wrong.
 - [ ] `shellcheck` and `bash -n` clean on the test files too
 - [ ] Tests are independent of ordering, network access, wall-clock time, and anything outside
       their own temporary directory
+- [ ] No flaky test was skipped, slept around, or rerun to green; each was fixed, or the
+      failure was reported with the verify loop's output
 - [ ] No home-directory path, username, hostname, or real email address in test code, fixtures, or
       committed output
 
@@ -203,6 +216,8 @@ installed copy.
 
 - `instructions/bash_coding_instructions.md`: the `shellcheck`, `bash -n`, and formatter baseline,
   which applies to test code as well.
+- `instructions/agent_configuration_instructions.md`: choosing between an instruction and a hook,
+  for the rules above that must hold every time rather than most of the time.
 - `.agents/skills/bash-secure-scripting/SKILL.md`: for security-relevant changes, whose rejection,
   cleanup, and failure paths need coverage.
 - bats-core, [documentation](https://bats-core.readthedocs.io/) and the

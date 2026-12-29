@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-SYFT_VERSION="${SYFT_VERSION:-v1.46.0}"
+SYFT_VERSION="${SYFT_VERSION:-v1.58.0}"
 SYFT_BIN_DIR="${SYFT_BIN_DIR:-/usr/local/bin}"
 
 readonly SYFT_RELEASE="https://github.com/anchore/syft/releases/download/${SYFT_VERSION}"

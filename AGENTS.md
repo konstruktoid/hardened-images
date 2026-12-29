@@ -70,7 +70,7 @@ so the playbook's role list is the hardening scope.
   transitively; both templates upload it and `scripts/hardening.sh` installs
   the whole file with `--no-deps` before reinstalling the collection at
   `var.hardening_collection_version`, so only the listed collection
-  versions are installed. The pins are Git tags, which upstream can move, not
+  versions are installed unless that variable is overridden. The pins are Git tags, which upstream can move, not
   commit hashes. `ansible-core` itself is not pinned.
   `.github/workflows/lint.yml` hands the same file to the `ansible-lint` action
   as `requirements_file`, which is what makes the collection's roles resolvable
@@ -190,7 +190,8 @@ and carry the upstream ref and commit in a header comment. Never edit them
 locally: bump `DEFAULT_UPSTREAM_REF` and `DEFAULT_UPSTREAM_COMMIT` in
 `tools/vendor-agent-standards.sh` and re-run it.
 The script also rewrites upstream-only paths (`skills/<category>/<name>/` and
-`${CLAUDE_PLUGIN_ROOT}/instructions/`) to this repository's layout.
+`${CLAUDE_PLUGIN_ROOT}/instructions/`) to this repository's layout, and links
+references to upstream files that are not vendored here to the pinned commit.
 
 - `bash-secure-scripting` / `bash-testing` — extend the shellcheck/strict-mode
   baseline in `instructions/bash_coding_instructions.md`, which is the source

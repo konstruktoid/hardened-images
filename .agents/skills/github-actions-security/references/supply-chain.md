@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-actions-security/references/supply-chain.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -14,6 +14,7 @@ Dependabot or an allowed-actions policy, or when a workflow caches or publishes 
 ## Contents
 
 - Pin to a commit SHA
+- Workflow lockfiles
 - Pin to the latest release
 - Pinning does not stop at `uses:`
 - Choosing an action at all
@@ -41,7 +42,20 @@ repositories consumed it on their next run without changing a line.
   branch.
 - Verify the commit belongs to the repository named in `uses:`. A SHA from a fork can be reachable
   through the upstream repository's object store, so a reference that looks upstream can resolve to
-  fork code.
+  fork code, called an imposter commit.
+
+To check a pin, resolve the tag in its version comment and compare the result with the pinned SHA:
+
+```sh
+gh api repos/OWNER/REPO/commits/refs/tags/TAG --jq .sha
+```
+
+- A successful `repos/OWNER/REPO/commits/<sha>` lookup proves nothing, because it also returns
+  commits that exist only in a fork.
+- A mismatch is unresolved, not proof of an attack: a moving tag such as `v4` advances past older
+  pins. Check the full release tag, and do not accept the pin until its origin is established.
+- A match shows only that the upstream tag points at that commit now. It does not detect a tag that
+  an attacker moved.
 
 Actions published by GitHub itself (`actions/*`, `github/*`) carry lower risk than third-party ones,
 but the reasoning is the same and the pinning rule is not worth making conditional.
@@ -53,6 +67,44 @@ window but do not close it: the protection covers the release's own tag, so the 
 minor tags most workflows reference, `@v1` and `@v1.2`, stay mutable because they are separate tags
 that no release owns, and a repository that has not enabled the setting is unaffected. SHA pinning
 remains the guidance.
+
+## Workflow lockfiles
+
+GitHub made workflow lockfiles generally available on 28 October 2026 for Free, Team, and Enterprise
+Cloud plans, including data residency. The `gh-actions-lock` README, read on 2026-12-19, states that
+Enterprise Server is not supported. The lockfile, `.github/workflows/actions.lock`, records the
+commit for each action a workflow uses, including transitive ones. The run rejects a commit that is
+not reachable from the recorded branch or tag in the action's own repository, which covers imposter
+commits.
+
+```sh
+gh extension install github/gh-actions-lock
+gh actions-lock .github/workflows/ci.yml   # lock one workflow; no argument locks all
+gh actions-lock --verify                   # fail on a stale lockfile, for a required check
+```
+
+- On a GHE.com tenant, install from `https://github.com/github/gh-actions-lock`, because `gh`
+  resolves the shorthand on the tenant.
+- `--verify` with the job's `GITHUB_TOKEN` fails on private or internal actions in other
+  repositories. Pass a GitHub App installation token with read access to them instead.
+- `--verify` fails on a workflow with no lockfile entry. After locking one workflow, pass the same
+  path to `--verify`, or add `--no-onboard` to report the rest as notices until they are locked.
+- Review the whole diff after locking, because the command also rewrites `uses:` references.
+- Only onboarded workflows are covered, unless a "Require lockfile" policy blocks the rest.
+- Reusable workflow calls (`jobs.<job_id>.uses`) are not locked, so keep pinning them by SHA.
+- A `./` local action runs whatever is in the runner's workspace, and is neither followed nor
+  locked. `gh actions-lock --migrate-local-actions` rewrites a same-repository one in a workflow to
+  `$/`, which runs at the workflow's own commit and has the actions it uses locked. The two forms
+  resolve differently, so review each rewritten line, and check action files for a remaining `./`.
+- Keep `./` with `--ignore-local-actions` only where the workspace copy is intended. The job
+  fails when that action uses another action with no lockfile entry for the same workflow. Add a
+  `$/` composite action that lists the same `uses:` references, call it from the workflow in a step
+  with `if: false`, and lock again. See
+  [the GitHub steps](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies).
+- Once a workflow is onboarded, an allowlist entry that names a tag no longer matches it. Use a
+  wildcard or a full SHA before onboarding.
+- Dependabot updates the lock entries of onboarded workflows only.
+- A lockfile fixes which commit runs. It says nothing about whether that commit is safe.
 
 ## Pin to the latest release
 
@@ -66,7 +118,7 @@ carrying the version already in the file forward:
 
 ```sh
 gh api repos/OWNER/REPO/releases/latest --jq .tag_name
-gh api repos/OWNER/REPO/commits/<tag> --jq .sha
+gh api repos/OWNER/REPO/commits/refs/tags/<tag> --jq .sha
 ```
 
 - Do not treat the version already in the workflow, or a version recalled from memory, as current.
@@ -102,6 +154,15 @@ A pinned action can still fetch mutable content at run time. Before trusting one
 
 Reusable workflows are third-party dependencies with the same properties. Pin
 `uses: org/repo/.github/workflows/x.yml@<sha>` the same way.
+
+OpenSSF Scorecard's Pinned-Dependencies check scores the whole repository, not only workflow
+`uses:` lines. It reads Dockerfile `FROM` lines and `curl` or `wget` downloads in shipped scripts,
+in addition to the workflow `uses:` lines above, and scores the fraction pinned to a hash. A full
+semantic version for a Go module counts as pinned; everything else needs a digest. Package
+manifests and their lock files are not part of what this check reads, but commit them for every
+ecosystem that supports them regardless, since they are what makes a build reproducible. A
+repository chasing that check pins its base images by `sha256` and checksum-verifies scripted
+downloads, alongside the action pinning above.
 
 ## Choosing an action at all
 
@@ -150,6 +211,11 @@ every repository regardless of what a workflow file says:
 - **Require actions to be pinned to a full-length commit SHA.** Available since August 2025 as a
   checkbox alongside the allowed-actions policy. Workflows referencing an unpinned action fail
   validation. This is the control that makes SHA pinning an invariant rather than a review comment.
+  It checks the form of the reference, not its origin, so an imposter commit passes it, and passes an
+  allowlist entry for the repository it imitates.
+- **Require lockfile.** Set at enterprise, organization, or repository level. When active, it blocks
+  targeted workflows that have no lockfile entry. Evaluate mode is documented for Enterprise Cloud
+  only.
 - Keep the policy in version control and apply it through the API, so changes are auditable and can
   be reverted quickly during an incident.
 
@@ -186,16 +252,25 @@ steps:
 Verify with `gh attestation verify <file> --repo <owner>/<repo>`. An attestation is only meaningful
 if consumers verify it, so document the verification command alongside the release.
 
+Attaching the provenance file (`*.intoto.jsonl`) to the GitHub release also satisfies the top tier
+of OpenSSF Scorecard's Signed-Releases check, which reads release assets for a signature or a SLSA
+provenance file on each of the last five releases.
+
 ## Checklist
 
 - [ ] Every `uses:` reference pinned to a full 40-character SHA with a version comment
 - [ ] The SHA was resolved from the source repository, not written from memory
+- [ ] Each new or changed SHA matches the release tag in its version comment
+- [ ] Where workflows are locked, the lockfile is committed and `gh actions-lock --verify` passes
 - [ ] Each version is the newest release that clears the cooldown, looked up during this change, or
       the reason for staying further behind is stated in a comment on the line
 - [ ] Release notes read for every version skipped by an upgrade, with major-version implications
       recorded in the pull request description
 - [ ] Composite actions, Docker base images, and install scripts inside a pinned action checked for
       mutable references
+- [ ] Where an external pinning check is the target, Dockerfile `FROM` lines pinned by digest and
+      scripted downloads checksum-verified; lock files committed for every ecosystem regardless,
+      since the check does not read them
 - [ ] New actions justified: readable source, maintained, correct name, minimal alternative
       considered
 - [ ] Dependabot configured for `github-actions` with a cooldown, and its pull requests reviewed

@@ -152,7 +152,10 @@ Packer provisions over is always stripped by
 bash build_box.sh -var 'ssh_authorized_keys=["ssh-ed25519 AAAA... you@example.com"]'
 ```
 
-Extra arguments given to `build_box.sh` are passed through to `packer build`.
+An RSA key has to be at least 4096 bits, since the image's `sshd` refuses shorter ones.
+
+Extra arguments given to `build_box.sh` are passed through to `packer validate`
+and `packer build`.
 
 An image built without `ssh_authorized_keys` is still reachable on the serial
 console, where `login` authenticates against `/etc/shadow` and is unaffected
@@ -259,7 +262,9 @@ password unless [cloud-init data](#deploying-with-cloud-init) changes that.
 and accounts for these differences by logging in as `ubuntu`, disabling key insertion, the
 default `/vagrant` synced folder and Vagrant's `/etc/fstab` edit, and booting
 with OVMF on a `q35` machine. Anything that needs passwordless `sudo` in the guest, such as
-`config.vm.hostname`, private networks or synced folders, does not work.
+`config.vm.hostname`, private networks or synced folders, does not work. The same
+applies to `vagrant halt`: use `vagrant halt --force`, or shut the guest down from
+inside it.
 
 Build the image with `ssh_authorized_keys`, otherwise `vagrant up` times out
 waiting for SSH, and point Vagrant at the matching private key:
@@ -383,8 +388,9 @@ those defaults in sync with it.
 `config/requirements.yml` pins `konstruktoid.hardening` itself together with
 every collection it depends on, transitively. The templates upload it and
 `scripts/hardening.sh` installs the whole file with `--no-deps` before
-reinstalling the collection at the template's tag, so `ansible-galaxy` installs
-only the listed versions. The pins are Git tags, which upstream can move, not
+reinstalling the collection at the template's tag. `ansible-galaxy` therefore
+installs only the listed versions, unless `hardening_collection_version` is
+overridden with another tag. The pins are Git tags, which upstream can move, not
 commit hashes. The `ansible-lint` job
 in CI installs the same file, which is what makes the collection's roles
 resolvable when the playbook is linted. Bumping the collection version means

@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-actions-security/references/scalability.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -96,7 +96,7 @@ Controls a workflow file cannot bypass, in rough order of value:
 | Control | Where | Effect |
 |---|---|---|
 | Default token permissions read-only | Org, repo | Protects every unreviewed workflow |
-| Allowed actions policy, with SHA pinning required | Enterprise, org | Makes pinning an invariant |
+| Allowed actions policy, with SHA pinning required | Enterprise, org | Makes pinning an invariant; does not check a commit's origin |
 | Fork pull request approval required | Org, repo | No fork code runs without a reviewer |
 | Rulesets: required reviews, required status checks | Org, repo | Prevents self-merge of a workflow change |
 | Required signed commits | Org, repo | Raises the cost of a pushed forgery |

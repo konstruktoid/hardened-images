@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-organization-governance/references/policies.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -76,9 +76,19 @@ properties at creation, use them; otherwise, run a scheduled check for unclassif
 
 ## Forking policy
 
-Forking a private repository moves the code into a namespace the organization's rulesets do not
-govern. Disable forking of private repositories by default, and allow it only where a named case
-needs it. A fork made for convenience is a copy that stays behind and keeps its access.
+Forking a private repository moves the code into a namespace most of the organization's rules do
+not reach. Which rules follow the fork is worth being exact about, because assuming the wrong one
+produces a wrong assessment in either direction:
+
+- Branch and tag rulesets are not inherited by a fork. A fork owned outside the organization is
+  governed by none of them.
+- Push rulesets on a private or internal repository apply to the whole fork network, and their
+  bypass grants are the root repository's, so a fork cannot widen them.
+- A fork owned by the organization is a repository in the organization, and organization rulesets
+  target it like any other.
+
+Disable forking of private repositories by default, and allow it only where a named case needs
+it. A fork made for convenience is a copy that stays behind and keeps its access.
 
 ## Actions policy
 
@@ -95,7 +105,13 @@ gh api orgs/ORG/actions/permissions/workflow
   suits the risk appetite, and an explicit allowlist of everything else. Adding an action then
   becomes a policy change with a reviewer, which is the point.
 - Require actions to be pinned to a SHA where the policy supports it, which closes the gap between
-  an allowlisted repository and the code it serves today.
+  an allowlisted repository and the code it serves today. It does not check that the SHA belongs to
+  that repository rather than to a fork of it.
+- Consider the "Require lockfile" policy, which blocks targeted workflows that are not onboarded to
+  the repository's lockfile. An onboarded workflow's run rejects a locked commit that is not reachable
+  from its recorded branch or tag in the action's repository, which closes the fork gap above. Tag
+  entries in the allowlist stop matching onboarded workflows, and a called reusable workflow that is
+  not onboarded in its own repository blocks its caller, so plan for both before enabling it.
 - Set the default workflow token to read-only for the organization, so a repository has to grant
   permissions deliberately.
 - Require approval for workflows from all outside contributors rather than only first-time ones. A
@@ -155,9 +171,11 @@ individual apps, rather than allowing every member to authorize whatever they si
   ```
 
   Only a GitHub App can call either endpoint. An owner's own credential, whether a personal
-  access token or an OAuth token, is refused, so both commands run as an installation holding
-  the organization permission for personal access tokens. An organization that has no such app
-  reviews these two lists in the settings interface, and the absence of an app is itself the
+  access token or an OAuth token, is refused, so both commands run as an installation. The two
+  endpoints need two different organization permissions, and an installation granted only the
+  first gets a `403` from the second: approved tokens need `Personal access tokens: read`, and
+  pending requests need `Personal access token requests: read`. An organization that has no such
+  app reviews these two lists in the settings interface, and the absence of an app is itself the
   finding: the token policy has no automated evidence behind it.
 
 ## Checklist

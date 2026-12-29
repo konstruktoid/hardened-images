@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-repository-security/references/scanning-and-response.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -55,8 +55,10 @@ the response before enabling the scanner.
   ```
 
   `--jq` runs once per page, so an aggregate written that way counts each page separately and
-  reports a total for the first 30 alerts. `--slurp` collects the pages into one array instead,
-  and it cannot be combined with `--jq`, so the aggregation moves into a piped `jq`.
+  prints one partial result per page, each covering the 100 alerts of the `per_page=100` above,
+  or 30 if that parameter is dropped. `--slurp` collects the pages into one
+  array instead, and it cannot be combined with `--jq`, so the aggregation moves into a piped
+  `jq`.
 
 ## Dependency alerts and updates
 

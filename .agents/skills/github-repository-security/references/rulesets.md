@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-repository-security/references/rulesets.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -18,6 +18,7 @@ checks, merge requirements, or a bypass grant.
 - The baseline tier
 - The production tier
 - The regulated tier
+- The Scorecard branch-protection ladder
 - Push rules
 - Tag rules
 - Bypass and break-glass
@@ -113,6 +114,27 @@ such as SOC 2, PCI DSS, HIPAA, or FedRAMP. Add:
 - Additional required checks: infrastructure-as-code scanning, dependency review with a license
   policy, and a check that reports attempts to circumvent secret scanning.
 
+## The Scorecard branch-protection ladder
+
+OpenSSF Scorecard grades branch protection in cumulative tiers, and the difference between a
+mid-range and a full score is a set of named ruleset fields rather than a different class of
+work. Apply these to the default-branch ruleset and to any release branch's ruleset when the
+target is the Scorecard grade, or record that no release branches exist:
+
+| Tier | Score | Rules it adds |
+|---|---|---|
+| 1 | 3 | Block force pushes, block deletion |
+| 2 | 6 | Require a pull request, require at least one approving review, require the branch up to date, require approval of the most recent reviewable push, and apply all of it to administrators |
+| 3 | 8 | Require at least one status check to pass |
+| 4 | 9 | Require at least two approving reviews, require code owner review |
+| 5 | 10 | Dismiss stale approvals on a new push, and include administrators in the review requirement rather than granting a bypass |
+
+Any bypass actor on this ruleset, whatever type it is, administrator, team, or app, caps the check
+below tier 5, since Scorecard treats the enforcement setting as false whenever a rule defines a
+bypass actor of any kind. A single-maintainer repository that needs a bypass to merge accepts that
+cap as a stated exception. A ruleset in `evaluate` mode blocks nothing and scores nothing. See
+[references/scorecard.md](scorecard.md) for the other checks and how they read repository history.
+
 ## Push rules
 
 Push rules apply before a commit reaches the repository rather than at merge time, which makes
@@ -149,11 +171,13 @@ required check that cannot run during an incident.
 
 ## Evaluate mode and rollout
 
-Evaluate mode requires GitHub Enterprise Cloud, or GitHub Enterprise Server after 3.10. On Free,
-Pro, and Team the enforcement status does not exist, so check the plan before planning a rollout
-around it. Where it is unavailable, run the first three stages below in active mode against a
-target narrow enough to absorb a mistake, and widen the targeting rather than changing the
-enforcement.
+Evaluate mode is not available everywhere, and which plans carry it has changed more than once.
+Check the capability against the target repository rather than inferring it from the plan name:
+write the ruleset with `"enforcement": "evaluate"` against a repository nobody depends on and
+read the stored value back. A rejected request or an enforcement that reads back as something
+else is the answer. Where it is unavailable, run the first three stages below in active mode
+against a target narrow enough to absorb a mistake, and widen the targeting rather than changing
+the enforcement.
 
 Enforcement that arrives without warning gets bypassed or reverted. Roll a new control out in
 four stages, and let the reported violations decide when to advance:

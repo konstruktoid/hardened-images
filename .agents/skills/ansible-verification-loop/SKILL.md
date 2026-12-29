@@ -15,11 +15,17 @@ capabilities:
     - ansible-test
     - comm
     - git
+    - ln
     - make
     - mktemp
     - molecule
+    - mv
+    - pgrep
+    - pkill
     - setsid
     - tar
+    - timeout
+    - touch
     - tox
   paths:
     - "instructions/"
@@ -31,8 +37,8 @@ capabilities:
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/ansible/ansible-verification-loop/SKILL.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -120,9 +126,10 @@ one project's layout.
    `galaxy.yml` decides what enters the tarball `ansible-galaxy collection build` writes. The
    build never reads `.gitignore`, so it packages untracked local state unless a `build_ignore`
    pattern excludes it, and a pattern written with a trailing slash, such as `.ansible/`, excludes
-   nothing. Give every `.gitignore` entry a `build_ignore` counterpart, add the tracked
-   development files a consumer has no use for to `build_ignore` as well, and confirm the result
-   by building the collection and reading the file list rather than by reading the configuration.
+   nothing. Give every `.gitignore` exclusion pattern a `build_ignore` counterpart. Comments and `!`
+   negations have no counterpart; resolve negations by narrowing the positive pattern. Also add the
+   tracked development files a consumer has no use for to `build_ignore`, and confirm the result by
+   building the collection and reading the file list rather than by reading the configuration.
    See [references/artifact-hygiene.md](references/artifact-hygiene.md).
 9. Report any issues found during verification, with detailed reproduction steps and relevant
    logs/output. Ansible output is unusually rich in machine detail: play recaps and `--diff` output
@@ -159,18 +166,81 @@ one project's layout.
   verifies in containers/VMs across the platforms the role/collection claims to support, including
   an idempotence check.
 - A full cycle can run for tens of minutes, long enough to outlive the process the agent starts it
-  from. Detach it so the run does not depend on whatever is watching it, and poll for a sentinel
-  file rather than for the watcher:
+  from. Detach it, enforce the deadline inside the detached session so that it holds when the
+  watcher dies, and poll for a sentinel file rather than for the watcher:
 
   ```sh
-  setsid bash -c '<test entry point> > run.log 2>&1; echo $? > run.done' < /dev/null > /dev/null 2>&1 &
+  run_timeout=<seconds>
+  run_dir="$(mktemp -d -t ansible-verify-XXXXXXXX)"
+  printf '%s\n' "${PWD}" > "${run_dir}/run.project"
+  setsid --fork bash -c '
+    echo "$$" > "$1/run.pid" && ln "$1/run.pid" "$1/run.sid" || exit 1
+    status=0
+    read -r start _ < /proc/uptime
+    timeout --kill-after=60 "$2" <test entry point> > "$1/run.log" 2>&1 || status=$?
+    read -r end _ < /proc/uptime
+    case "$status" in
+      124 | 137) [ "$((${end/./} - ${start/./}))" -lt "$(($2 * 100))" ] || touch "$1/run.expired" ;;
+    esac
+    while :; do
+      if ! pgrep -s "$$" > "$1/run.left"; then
+        touch "$1/run.unchecked"
+        status=125
+        break
+      fi
+      left=()
+      while read -r pid; do
+        [ "$pid" = "$$" ] || left+=("$pid")
+      done < "$1/run.left"
+      [ "${#left[@]}" -gt 0 ] || break
+      kill -KILL "${left[@]}" || true
+      sleep 0.1
+    done
+    echo "$status" > "$1/run.tmp" && mv "$1/run.tmp" "$1/run.done"
+  ' _ "${run_dir}" "${run_timeout}" < /dev/null > /dev/null 2>&1
+  for _ in {1..100}; do [ -e "${run_dir}/run.sid" ] && break; sleep 0.1; done
+  if (set -C; echo "not started" > "${run_dir}/run.sid") 2> /dev/null; then
+    echo "test run did not start" >&2
+    false
+  fi
   ```
 
-  The poller dying is not the run dying. When a watcher is killed, look for the still-running
-  process and for the sentinel before relaunching anything. A blind relaunch spends the full cycle
-  again and risks two runs racing on the same containers or VMs. This decides whether the loop's
-  attempt budget is spent on real findings or on lost runs. Keep the log and sentinel out of the
-  repository, and remember the log carries the machine detail described in step 9.
+  Give `run_timeout` in whole seconds, sized to the entry point's own documented runtime with
+  headroom. `timeout` runs one command, so put a compound entry point in a script outside the
+  repository and name that.
+
+  Whichever side creates `run.sid` first decides the attempt, and a child creates it with its
+  session ID already inside. If the launcher creates it after ten seconds, a child that starts late
+  exits before it runs anything, so a retry cannot overlap it. That is a failed attempt, and the
+  snippet returns nonzero.
+
+  Poll `${run_dir}/run.done`, which holds the exit status, and read `${run_dir}/run.log`. The
+  deadline stopped the run only if `run.expired` exists, since a test can exit 124 or 137 itself.
+  The loop before `run.done` ends whatever the run left in its session, including a process that
+  ignored `TERM`, so `run.done` also means the session is clear. The exception is `run.unchecked`,
+  which means `pgrep` failed: the status is then 125, and processes may remain. Stop polling two
+  minutes after `run_timeout` has passed, or once `pgrep -s "$(cat "${run_dir}/run.sid")"` finds
+  nothing and `run.done` is still missing. To stop a run early, use
+  `pkill -TERM -s "$(cat "${run_dir}/run.sid")"`, then the same command with `-KILL`. Count a run
+  that timed out, was stopped, or never wrote `run.done` against the attempt budget in step 7 before
+  relaunching. A blind relaunch spends the full cycle again and risks two runs racing on the same
+  containers or VMs.
+
+  The directory has to come from `mktemp -d` rather than from the working directory, because a run
+  started from inside the repository would otherwise write these files into the tree the same step
+  checks for leftovers.
+
+  The poller dying is not the run dying. If `${run_dir}` is lost with the shell that held it, find
+  this repository's runs before relaunching anything, from the directory the run started in:
+
+  ```sh
+  grep -lxF -- "${PWD}" "$(dirname "$(mktemp -u)")"/ansible-verify-*/run.project
+  ```
+
+  Take the newest match. Without `run.done` it is still going, unless its session has no processes
+  left. With `run.done` it has finished, and its result counts only if nothing in the repository
+  changed after it started. Keep the log and sentinel out of the repository, and remember the log
+  carries the machine detail described in step 9.
 - If invoking `molecule test` / `ansible-test` directly instead of through the repo's wrapper,
   perform first what the wrapper would otherwise have performed: install `requirements.yml`, and
   always run `ansible-lint` as its own separate step. Molecule's own `lint` subcommand was removed
@@ -185,17 +255,32 @@ one project's layout.
   since `build_ignore` is independent of `.gitignore`:
 
   ```sh
-  ansible-galaxy collection build --force
+  set -euo pipefail
   out="$(mktemp -d)"
-  tar -tzf <namespace>-<name>-<version>.tar.gz | grep -v '/$' | sort > "${out}/artifact"
+  ansible-galaxy collection build --force --output-path "${out}"
+  archives=("${out}"/*.tar.gz)
+  if [ "${#archives[@]}" -ne 1 ] || [ ! -e "${archives[0]}" ]; then
+    echo "expected exactly one built archive in ${out}, found ${#archives[@]}" >&2
+    exit 1
+  fi
+  tar -tzf "${archives[0]}" | grep -v '/$' | sort > "${out}/artifact"
   git ls-files | sort > "${out}/tracked"
   comm -23 "${out}/artifact" "${out}/tracked"
   ```
 
-  Apart from the generated `MANIFEST.json` and `FILES.json`, every line that prints is local state
-  a `build_ignore` pattern failed to exclude, and a pattern written with a trailing slash is the
-  usual cause. Keep the comparison files outside the collection root and remove the tarball
-  afterwards. See [references/artifact-hygiene.md](references/artifact-hygiene.md).
+  `set -euo pipefail`, building into a scratch directory rather than the collection root, and the
+  explicit exactly-one-archive check make this fail closed: a failed build, a missing archive, or
+  more than one archive stops the pipeline instead of letting it compare an empty or wrong list and
+  report a clean result. Apart from the generated `MANIFEST.json` and `FILES.json`, every line
+  `comm -23` prints is local state a `build_ignore` pattern failed to exclude, and a pattern written
+  with a trailing slash is the usual cause.
+
+  That comparison only catches untracked state; a tracked development file that reached the
+  artifact despite a `build_ignore` entry is tracked by git and so won't appear in it. Also read
+  the full `${out}/artifact` listing for the tracked-development-file categories in
+  [references/artifact-hygiene.md](references/artifact-hygiene.md) and confirm none of them made
+  it in. Building into `${out}` already keeps the archive and comparison files outside the
+  collection root; remove `${out}` when done.
 
 ## Verification checklist
 
@@ -223,9 +308,9 @@ Never declare this done based on the edit alone. Confirm each of the following:
       attachments, and `no_log: true` set on any task that handles one
 - [ ] Nothing the test run produced is left untracked and unignored: downloaded collections, logs,
       sentinels, caches, virtualenvs, and `.env` files all covered by `.gitignore`
-- [ ] Every `.gitignore` entry has a `build_ignore` counterpart in `galaxy.yml`, written without a
-      trailing slash so it matches, and the development files a consumer has no use for are
-      excluded there too
+- [ ] Every `.gitignore` exclusion pattern has a `build_ignore` counterpart in `galaxy.yml`, written
+      without a trailing slash so it matches; comments and `!` negations are handled by narrowing
+      positive patterns, and the development files a consumer has no use for are excluded there too
 - [ ] For a collection, the artifact was built and its file list read: nothing untracked in it
       beyond `MANIFEST.json` and `FILES.json`, confirmed by comparison against `git ls-files`
       rather than by reading `build_ignore`

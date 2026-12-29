@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-actions-security/references/permissions-and-secrets.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -62,12 +62,14 @@ job that executes code from a pull request on `contents: read`.
 - `attestations: write` publishes build provenance and needs `id-token: write` with it.
 - `packages: write` on a public repository package is effectively a publish credential.
 
-Events caused by `GITHUB_TOKEN` do not start another workflow run, with two exceptions:
-`workflow_dispatch` and `repository_dispatch` do fire when dispatched with it. This is a loop
-guard, not a security boundary, and it is also why a push made by `GITHUB_TOKEN` never runs the
-`push` workflows. Reach for a credential other than `GITHUB_TOKEN` only when the downstream event
-is one it cannot raise, and prefer a GitHub App installation token to a personal access token: it
-is short-lived and scoped to the repositories the app is installed on.
+Events caused by `GITHUB_TOKEN` do not start another workflow run, with three exceptions.
+`workflow_dispatch` and `repository_dispatch` do fire when dispatched with it. A `pull_request`
+event of type `opened`, `synchronize`, or `reopened` creates runs that wait until a person with
+write access [approves them](https://docs.github.com/en/actions/concepts/security/github_token).
+This is a loop guard, not a security boundary, and it is also why a push made by `GITHUB_TOKEN`
+never runs the `push` workflows. Reach for a credential other than `GITHUB_TOKEN` only when the
+downstream event is one it cannot raise, and prefer a GitHub App installation token to a personal
+access token: it is short-lived and scoped to the repositories the app is installed on.
 
 ## Secrets
 

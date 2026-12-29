@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-repository-security/references/agent-content.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -16,11 +16,12 @@ before it is trusted.
 ## Contents
 
 - Why this content is different
-- The five components that execute or steer
+- The six components that execute or steer
 - Repository controls for a repository that publishes agent content
 - Reviewing an instruction file for injection
 - Reviewing hooks, commands, and scripts
 - Reviewing MCP server configuration
+- Running git in a repository-controlled workspace
 - Publishing and installation
 - The data-access statement
 - Checklist
@@ -36,7 +37,7 @@ The consequence for repository configuration: the paths holding this content nee
 protection as build and release configuration, because a change to them changes what every
 consumer's agent does.
 
-## The five components that execute or steer
+## The six components that execute or steer
 
 | Component | What it can do | Review focus |
 |---|---|---|
@@ -45,6 +46,7 @@ consumer's agent does.
 | Slash commands | Trigger tool calls and file operations from a prompt | Whether the prompt widens scope beyond what the name implies |
 | MCP server configuration | Point at endpoints outside the repository's control | Which endpoint, what it receives, who controls it |
 | Skill and instruction files | Enter the model's context as authoritative text | Reach, egress, and priority language, described below |
+| Agent memory directories | Carry model-authored text into every later session of the agent they belong to, once auto memory is on: the first 200 lines or 25 KB of `MEMORY.md` as system prompt, the rest read on demand | What the agent read before it wrote the file, and whether a reviewer sees the change |
 
 Skill and instruction files are the hardest case, because there is no automated defense at all and
 they read as documentation.
@@ -55,7 +57,14 @@ they read as documentation.
   approval required before merging. A repository whose content becomes another user's agent
   behavior has no trivial change.
 - Cover every agent-facing path in `CODEOWNERS`, alongside `.github/workflows/` and the packaging
-  manifest, so a change is reviewed by someone accountable for it.
+  manifest, so a change is reviewed by someone accountable for it. A committed agent memory
+  directory, `.claude/agent-memory/`, belongs on that list for a reason the others do not share:
+  its contents are written by a model rather than by a person, from whatever that session read,
+  and every later session with auto memory enabled loads the first 200 lines or 25 KB of its
+  `MEMORY.md` as system prompt and the rest on demand. Review it as agent-facing content, or keep
+  it out of version control with the `local` scope, which writes to `.claude/agent-memory-local/`
+  instead. That scope only moves the path, so pair it with a `.gitignore` entry for that directory
+  or the files stay as committable as before.
 - Make `CODEOWNERS` own itself, as the last rule in the file, and assign it to a team that does
   not overlap with the owners of the paths above:
 
@@ -102,6 +111,10 @@ language was the gap.
 
 ## Reviewing hooks, commands, and scripts
 
+This section covers content submitted by someone else. For authoring a project's own hooks, and
+for deciding which rules need one rather than a line of prose, see
+`instructions/agent_configuration_instructions.md`.
+
 - A session hook runs without the user asking. Read every command it runs, and treat any read of a
   credential path or any outbound connection as a finding to justify before merging.
 - A script shipped with the content executes with the user's access. Apply the language skill that
@@ -115,6 +128,45 @@ An MCP server definition points at an endpoint outside the repository. Establish
 endpoint, what data reaches it, and whether the definition pins a version or follows a moving
 reference. A definition pointing at a host the project does not control is a dependency on that
 host's security, and it belongs in the data-access statement.
+
+## Running git in a repository-controlled workspace
+
+Git reads configuration from the repository it runs in, and some settings name a program to run.
+`core.fsmonitor` runs during `git status`. `diff.external` and a `textconv` driver run during diffs,
+and a `clean` or `process` filter can run during `git status` or `git diff`. With
+`log.showSignature` set, `git log` runs the configured signature verification program. A bare
+repository nested in the tree carries its own `config` outside any `.git/` directory, so a rule
+that protects only `.git/` misses it. The
+[OWASP AI Agent Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html)
+describes these paths and the related advisories.
+
+- Run git inside the agent's sandbox in a workspace that is untrusted or that the agent can write
+  to, including git that an editor or agent host runs automatically.
+- The sandbox must withhold credentials and other sensitive files and block outbound network
+  access, since a program the repository names runs with whatever the sandbox allows.
+- Mount the whole git directory read-only for a command that only reads, so a program git runs
+  cannot plant configuration for a later run. For a command that writes, keep `.git/hooks/`,
+  `.git/config`, `.git/config.worktree`, each `.git/worktrees/<name>/config.worktree`, the `config`
+  and `hooks/` of a nested bare repository, and included configuration files read-only. Create a
+  missing file empty first, since a mount needs a target, and treat a git directory that appears
+  during the run as untrusted.
+- The sandbox rules apply to local git commands. Run `fetch` and `push` as a separately approved
+  step in a separate repository that the agent cannot write to, against a remote URL given by the
+  user. Move commits between it and the workspace with `git bundle`, created and read on the
+  workspace side inside the sandbox.
+- Do not run that step in the workspace, even with the URL on the command line. A
+  `url.<base>.insteadOf` or `url.<base>.pushInsteadOf` setting there redirects it, `core.sshCommand`
+  and `credential.helper` name programs, and a `pre-push` hook runs with the step's credentials.
+  Setting `core.hooksPath` to `/dev/null` stops only the hook.
+- Do not pre-approve any git command as read-only there, including `status`, `diff`, `log`, and
+  `show`.
+- Require approval before an agent's file tools write to `.git/`, to a `.git` file, or to a
+  `HEAD`, `config`, `hooks/`, `objects/`, or `refs/` path anywhere in the workspace. Cover every
+  file that an `include.path` or `includeIf.<condition>.path` setting names, whatever it is called.
+- As defense in depth, pass `--no-pager`, `--no-optional-locks`, `-c core.fsmonitor=false`,
+  `-c safe.bareRepository=explicit`, and `-c log.showSignature=false`, and add `--no-ext-diff`
+  and `--no-textconv` to a diff. Filter drivers and hooks stay enabled, so these options do not
+  replace the sandbox.
 
 ## Publishing and installation
 
@@ -149,5 +201,7 @@ rather than categories.
       lowers scrutiny
 - [ ] Every session hook's commands read, with credential reads and outbound connections justified
 - [ ] Every MCP server definition names a controlled endpoint, with the data it receives stated
+- [ ] Git in an untrusted or agent-writable workspace runs sandboxed without credentials or network,
+      with no pre-approved git command
 - [ ] A data-access statement exists, naming paths and endpoints rather than categories
 - [ ] Consumers are told which tag to pin to, and the tag controls make that instruction real

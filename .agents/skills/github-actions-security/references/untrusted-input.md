@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-actions-security/references/untrusted-input.md
-Upstream ref: v0.1.0
-Upstream commit: 994be479cf1d44d5ee69d0334da07e923d8dee2e
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -151,8 +151,9 @@ the repository's secrets reachable.
   the comment body alone.
 - Resolve the pull request head to an immutable SHA and use that, rather than a branch name that can
   change between the comment and the checkout.
-- A label applied by a maintainer is a better trigger than a comment, because applying it already
-  requires write access.
+- A label is a better trigger than a comment, because applying one requires triage access or a
+  custom role that grants it. It does not prove write access, so check the sender's permission
+  before a privileged run.
 
 ## Fork pull request settings
 
