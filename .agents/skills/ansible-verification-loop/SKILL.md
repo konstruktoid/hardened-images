@@ -15,14 +15,17 @@ capabilities:
     - ansible-test
     - comm
     - git
+    - ln
     - make
     - mktemp
     - molecule
+    - mv
     - pgrep
     - pkill
     - setsid
     - tar
     - timeout
+    - touch
     - tox
   paths:
     - "instructions/"
@@ -34,8 +37,8 @@ capabilities:
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/ansible/ansible-verification-loop/SKILL.md
-Upstream ref: v0.4.0
-Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -171,41 +174,57 @@ one project's layout.
   run_dir="$(mktemp -d -t ansible-verify-XXXXXXXX)"
   printf '%s\n' "${PWD}" > "${run_dir}/run.project"
   setsid --fork bash -c '
-    mkdir "$1/run.started" || exit 1
-    echo "$$" > "$1/run.sid"
+    echo "$$" > "$1/run.pid" && ln "$1/run.pid" "$1/run.sid" || exit 1
     status=0
+    read -r start _ < /proc/uptime
     timeout --kill-after=60 "$2" <test entry point> > "$1/run.log" 2>&1 || status=$?
-    while pgrep -s "$$" > "$1/run.left"; grep -qvx "$$" "$1/run.left"; do
+    read -r end _ < /proc/uptime
+    case "$status" in
+      124 | 137) [ "$((${end/./} - ${start/./}))" -lt "$(($2 * 100))" ] || touch "$1/run.expired" ;;
+    esac
+    while :; do
+      if ! pgrep -s "$$" > "$1/run.left"; then
+        touch "$1/run.unchecked"
+        status=125
+        break
+      fi
+      left=()
       while read -r pid; do
-        [ "$pid" = "$$" ] || kill -KILL "$pid" || true
+        [ "$pid" = "$$" ] || left+=("$pid")
       done < "$1/run.left"
+      [ "${#left[@]}" -gt 0 ] || break
+      kill -KILL "${left[@]}" || true
       sleep 0.1
     done
-    echo "$status" > "$1/run.done"
+    echo "$status" > "$1/run.tmp" && mv "$1/run.tmp" "$1/run.done"
   ' _ "${run_dir}" "${run_timeout}" < /dev/null > /dev/null 2>&1
-  for _ in {1..100}; do [ -d "${run_dir}/run.started" ] && break; sleep 0.1; done
-  if mkdir "${run_dir}/run.started" 2> /dev/null; then
+  for _ in {1..100}; do [ -e "${run_dir}/run.sid" ] && break; sleep 0.1; done
+  if (set -C; echo "not started" > "${run_dir}/run.sid") 2> /dev/null; then
     echo "test run did not start" >&2
     false
   fi
   ```
 
-  Size `run_timeout` to the entry point's own documented runtime with headroom. `timeout` runs one
-  command, so put a compound entry point in a script outside the repository and name that.
+  Give `run_timeout` in whole seconds, sized to the entry point's own documented runtime with
+  headroom. `timeout` runs one command, so put a compound entry point in a script outside the
+  repository and name that.
 
-  Whichever side creates `run.started` first decides the attempt. If the launcher creates it after
-  ten seconds, a child that starts late exits before it runs anything, so a retry cannot overlap it.
-  That is a failed attempt, and the snippet returns nonzero.
+  Whichever side creates `run.sid` first decides the attempt, and a child creates it with its
+  session ID already inside. If the launcher creates it after ten seconds, a child that starts late
+  exits before it runs anything, so a retry cannot overlap it. That is a failed attempt, and the
+  snippet returns nonzero.
 
-  Poll `${run_dir}/run.done`, which holds the exit status, and read `${run_dir}/run.log`. Status 124
-  or 137 means the deadline stopped the run. The loop before it ends whatever the run left in its
-  session, including a process that ignored `TERM`, so `run.done` also means the session is clear.
-  Stop polling two minutes after `run_timeout` has passed, or once
-  `pgrep -s "$(cat "${run_dir}/run.sid")"` finds nothing and `run.done` is still missing. To stop a
-  run early, use `pkill -TERM -s "$(cat "${run_dir}/run.sid")"`, then the same command with `-KILL`.
-  Count a run that timed out, was stopped, or never wrote `run.done` against the attempt budget in
-  step 7 before relaunching. A blind relaunch spends the full cycle again and risks two runs racing
-  on the same containers or VMs.
+  Poll `${run_dir}/run.done`, which holds the exit status, and read `${run_dir}/run.log`. The
+  deadline stopped the run only if `run.expired` exists, since a test can exit 124 or 137 itself.
+  The loop before `run.done` ends whatever the run left in its session, including a process that
+  ignored `TERM`, so `run.done` also means the session is clear. The exception is `run.unchecked`,
+  which means `pgrep` failed: the status is then 125, and processes may remain. Stop polling two
+  minutes after `run_timeout` has passed, or once `pgrep -s "$(cat "${run_dir}/run.sid")"` finds
+  nothing and `run.done` is still missing. To stop a run early, use
+  `pkill -TERM -s "$(cat "${run_dir}/run.sid")"`, then the same command with `-KILL`. Count a run
+  that timed out, was stopped, or never wrote `run.done` against the attempt budget in step 7 before
+  relaunching. A blind relaunch spends the full cycle again and risks two runs racing on the same
+  containers or VMs.
 
   The directory has to come from `mktemp -d` rather than from the working directory, because a run
   started from inside the repository would otherwise write these files into the tree the same step

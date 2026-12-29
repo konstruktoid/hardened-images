@@ -3,8 +3,8 @@ set -euo pipefail
 
 UPSTREAM_URL="https://github.com/konstruktoid/agent-instructions-skills"
 
-DEFAULT_UPSTREAM_REF="v0.4.0"
-DEFAULT_UPSTREAM_COMMIT="808bc1736c7970c4e083b99e3e48d32d9c0f135f"
+DEFAULT_UPSTREAM_REF="v0.4.1"
+DEFAULT_UPSTREAM_COMMIT="d232eeb7416fde56a86cce4a720d1db5d6f82ca9"
 
 UPSTREAM_REF="${1:-${DEFAULT_UPSTREAM_REF}}"
 UPSTREAM_COMMIT_EXPECTED="${2:-}"
@@ -64,10 +64,24 @@ if [ -n "${UPSTREAM_COMMIT_EXPECTED}" ] \
   exit 1
 fi
 
+PATH_REWRITES=(-e "s#[$]{CLAUDE_PLUGIN_ROOT}/instructions/#instructions/#g")
+
+for skill in "${SKILLS[@]}"; do
+  PATH_REWRITES+=(-e "s#\\(^\\|[^/]\\)skills/${skill}/#\\1.agents/skills/${skill##*/}/#g")
+done
+
+for doc in "${INSTRUCTIONS[@]}"; do
+  PATH_REWRITES+=(-e "s#\`instructions/${doc}\`#\`@vendored@/${doc}\`#g")
+done
+
+# Links references to upstream files that are not vendored to the pinned commit.
+PATH_REWRITES+=(
+  -e "s#\`\\(instructions/[A-Za-z0-9_.-]\\+\\|\\(skills\\|evals\\|agent-templates\\)/[A-Za-z0-9_./-]*\\)\`#[\`\\1\`](${UPSTREAM_URL}/blob/${UPSTREAM_COMMIT}/\\1)#g"
+  -e "s#\`@vendored@/#\`instructions/#g"
+)
+
 rewrite_paths() {
-  sed \
-    -e 's#skills/\(ansible\|bash\|github\|python\)/#.agents/skills/#g' \
-    -e "s#[$]{CLAUDE_PLUGIN_ROOT}/instructions/#instructions/#g"
+  sed "${PATH_REWRITES[@]}"
 }
 
 vendor_file() {
@@ -124,6 +138,13 @@ for skill in "${SKILLS[@]}"; do
   while IFS= read -r rel; do
     printf '%s\t%s\n' "${skill}" "${rel}" >> "${MANIFEST}"
   done <<< "${skill_files}"
+done
+
+for doc in "${INSTRUCTIONS[@]}"; do
+  [ -f "${WORK_DIR}/upstream/instructions/${doc}" ] || {
+    printf 'error: upstream file not found: instructions/%s\n' "${doc}" >&2
+    exit 1
+  }
 done
 
 printf 'Vendoring from %s at %s (%s)\n' "${UPSTREAM_URL}" "${UPSTREAM_REF}" "${UPSTREAM_COMMIT}"

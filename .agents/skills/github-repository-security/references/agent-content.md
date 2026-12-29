@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-repository-security/references/agent-content.md
-Upstream ref: v0.4.0
-Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -144,10 +144,20 @@ describes these paths and the related advisories.
   to, including git that an editor or agent host runs automatically.
 - The sandbox must withhold credentials and other sensitive files and block outbound network
   access, since a program the repository names runs with whatever the sandbox allows.
-- Mount `.git/config`, `.git/hooks/`, and included configuration files read-only in the sandbox, so
-  a program git runs cannot plant configuration for a later run.
+- Mount the whole git directory read-only for a command that only reads, so a program git runs
+  cannot plant configuration for a later run. For a command that writes, keep `.git/hooks/`,
+  `.git/config`, `.git/config.worktree`, each `.git/worktrees/<name>/config.worktree`, the `config`
+  and `hooks/` of a nested bare repository, and included configuration files read-only. Create a
+  missing file empty first, since a mount needs a target, and treat a git directory that appears
+  during the run as untrusted.
 - The sandbox rules apply to local git commands. Run `fetch` and `push` as a separately approved
-  step, against a remote URL given by the user rather than read from the workspace configuration.
+  step in a separate repository that the agent cannot write to, against a remote URL given by the
+  user. Move commits between it and the workspace with `git bundle`, created and read on the
+  workspace side inside the sandbox.
+- Do not run that step in the workspace, even with the URL on the command line. A
+  `url.<base>.insteadOf` or `url.<base>.pushInsteadOf` setting there redirects it, `core.sshCommand`
+  and `credential.helper` name programs, and a `pre-push` hook runs with the step's credentials.
+  Setting `core.hooksPath` to `/dev/null` stops only the hook.
 - Do not pre-approve any git command as read-only there, including `status`, `diff`, `log`, and
   `show`.
 - Require approval before an agent's file tools write to `.git/`, to a `.git` file, or to a

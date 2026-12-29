@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 instructions/bash_coding_instructions.md
-Upstream ref: v0.4.0
-Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 

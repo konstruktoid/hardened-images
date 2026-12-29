@@ -190,7 +190,8 @@ and carry the upstream ref and commit in a header comment. Never edit them
 locally: bump `DEFAULT_UPSTREAM_REF` and `DEFAULT_UPSTREAM_COMMIT` in
 `tools/vendor-agent-standards.sh` and re-run it.
 The script also rewrites upstream-only paths (`skills/<category>/<name>/` and
-`${CLAUDE_PLUGIN_ROOT}/instructions/`) to this repository's layout.
+`${CLAUDE_PLUGIN_ROOT}/instructions/`) to this repository's layout, and links
+references to upstream files that are not vendored here to the pinned commit.
 
 - `bash-secure-scripting` / `bash-testing` — extend the shellcheck/strict-mode
   baseline in `instructions/bash_coding_instructions.md`, which is the source

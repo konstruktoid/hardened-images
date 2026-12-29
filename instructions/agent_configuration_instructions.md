@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 instructions/agent_configuration_instructions.md
-Upstream ref: v0.4.0
-Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -186,11 +186,15 @@ rule it enforces, because a check that also blocks conforming work is worse than
 
 | Rule stated in prose | Mechanism that makes it hold |
 |---|---|
-| Never weaken a test, skip it, or delete an assertion to get a green run (`.agents/skills/bash-testing/SKILL.md`, `.agents/skills/python-testing/SKILL.md`) | A `PreToolUse` hook on the edit tools, over paths under the test glob, blocking an added skip or `xfail` marker that carries no reason, and returning `ask` for a removed assertion, which no syntactic signal separates from a corrected one |
+| Never weaken a test, skip it, or delete an assertion to get a green run (`.agents/skills/bash-testing/SKILL.md`, [`skills/python/python-testing/SKILL.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/python/python-testing/SKILL.md)) | A `PreToolUse` hook on the edit tools, over paths under the test glob, blocking an added skip or `xfail` marker that carries no reason, and returning `ask` for a removed assertion, which no syntactic signal separates from a corrected one |
 | Third-party actions and reusable workflows pinned by commit SHA (`.agents/skills/github-actions-security/SKILL.md`) | A hook rejecting a `uses:` reference to another repository that names anything but a full-length SHA, leaving same-repository and container references alone |
-| No home-directory path, username, hostname, or real email address in tests and fixtures (`.agents/skills/bash-testing/SKILL.md`, `.agents/skills/python-testing/SKILL.md`) | A hook matching what a pattern can actually recognize, an absolute path under a home directory or an email address outside the reserved example domains, leaving the rest to prose because a search for a bare username or hostname would flag the runtime derivation `instructions/bash_coding_instructions.md` asks for |
+| No home-directory path, username, hostname, or real email address in tests and fixtures (`.agents/skills/bash-testing/SKILL.md`, [`skills/python/python-testing/SKILL.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/python/python-testing/SKILL.md)) | A hook matching what a pattern can actually recognize, an absolute path under a home directory or an email address outside the reserved example domains, leaving the rest to prose because a search for a bare username or hostname would flag the runtime derivation `instructions/bash_coding_instructions.md` asks for |
 | No control weakened to make a check pass (`instructions/github_governance_instructions.md`) | A hook blocking a suppression that carries no code and no reason, or an edit that lowers a configured threshold, which requires the change to be argued rather than applied |
-| Run the repository's own gate before reporting a change done (`.agents/skills/python-testing/SKILL.md`, `.agents/skills/bash-testing/SKILL.md`) | A `Stop` hook that runs the gate and exits 2 with the failing output on standard error, so the agent continues instead of stopping. It reads `stop_hook_active` from its input and lets the second stop through, because a gate that cannot pass would otherwise hold the session open forever |
+| Run the repository's own gate before reporting a change done ([`skills/python/python-testing/SKILL.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/python/python-testing/SKILL.md), `.agents/skills/bash-testing/SKILL.md`) | A `Stop` hook that runs the gate and exits 2 with the failing output on standard error, so the agent continues instead of stopping. It reads `stop_hook_active` from its input and lets the second stop through, because a gate that cannot pass would otherwise hold the session open forever |
+
+A hook on the edit tools does not see a file written through `Bash`. Run the same check over the
+local diff, untracked files included, in a `Stop` hook, and over the pull request in CI. Neither can
+return `ask`, so a removed assertion found there is reported for a person to decide in review.
 
 The first row is where the two halves of the rule need different treatment. An added skip marker
 with no reason is unambiguous and can be blocked. A removed assertion is not: both skills also say
@@ -240,7 +244,7 @@ A subagent definition can also carry its own `hooks`, and so can a skill, which 
 before reading the four mechanisms above as four separate files: the deterministic layer can ship
 inside either of the advisory ones. A hook in a definition runs only while that subagent is active,
 which makes it the place for a rule that binds one kind of work rather than the whole session.
-`agent-templates/terraform-security-reviewer.md` uses one to block `terraform apply`, a rule its
+[`agent-templates/terraform-security-reviewer.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/agent-templates/terraform-security-reviewer.md) uses one to block `terraform apply`, a rule its
 prose states and nothing else enforced.
 
 ### Delegating Work to a Subagent
@@ -395,14 +399,14 @@ For a security change to Python, run `python-security-reviewer` and then
 
 The block costs about fifteen lines of the instructions file's budget in every session. That is
 the price of the protocol applying without being asked for, and it is why the block names only
-the pairs the project uses. `evals/agents/python-security-verifier/` measures step 2, the
+the pairs the project uses. [`evals/agents/python-security-verifier/`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/evals/agents/python-security-verifier/) measures step 2, the
 withheld summary, for one of the four verifier templates, and states what a run of it has shown.
 
-`agent-templates/python-security-verifier.md`, `bash-security-verifier.md`,
+[`agent-templates/python-security-verifier.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/agent-templates/python-security-verifier.md), `bash-security-verifier.md`,
 `terraform-security-verifier.md`, and `workflow-security-verifier.md` apply this pattern against
 their paired `*-security-reviewer.md` fixer.
 
-The `agent-templates/` directory in this library holds copies to start from, and `README.md`
+The [`agent-templates/`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/agent-templates/) directory in this library holds copies to start from, and `README.md`
 states why they are copied and edited rather than installed. Every template ships `model: inherit`
 deliberately, as a neutral default that pins nothing on whoever copies it, which is the one case
 where leaving the model to the session is the intended outcome rather than an oversight.
@@ -416,7 +420,7 @@ where leaving the model to the session is the intended outcome rather than an ov
   does, which makes them a higher-value target than most of the code they guard.
 - Measure the change where the runs can be afforded. A suite of recorded tasks with expected
   outcomes, run with the change and without it, is the evidence that an edit to an instructions
-  file or a skill did what it was written to do, and `evals/README.md` describes how this library
+  file or a skill did what it was written to do, and [`evals/README.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/evals/README.md) describes how this library
   isolates the two conditions. It also states the fallback for a project that cannot pay for a
   run per pull request: report which measurements have gone stale against the content they
   graded, so an unmeasured edit is visible rather than prevented.
@@ -428,7 +432,7 @@ where leaving the model to the session is the intended outcome rather than an ov
   is a regression case, open, fixed outside the suite, not reproduced, or declined. Agent behavior
   varies between runs, so a failure seen once in ten runs is usually absent from three, and an
   attempt that saw nothing is stated with its count rather than read as proof the failure is gone.
-  `evals/README.md` states the record format this library uses.
+  [`evals/README.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/evals/README.md) states the record format this library uses.
 - Treat a lesson an agent saved to its own memory as a rule nobody has measured. It goes through
   the same record before it becomes shared guidance, since memory carries it into every later
   session of one agent and a reviewed instructions file carries it into everyone's.

@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 instructions/written_language_instructions.md
-Upstream ref: v0.4.0
-Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -24,9 +24,9 @@ into a repository rather than reporting only to a reader:
   description, and the statement of what a repository's agent-facing content reads and sends.
 - `.agents/skills/github-organization-governance/SKILL.md` applies them to policy pages, the
   control-to-evidence mapping, and the recorded reason for an exception.
-- `skills/terraform/terraform-secure-iac/SKILL.md` applies them to module `README.md` files and to
+- [`skills/terraform/terraform-secure-iac/SKILL.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/terraform/terraform-secure-iac/SKILL.md) applies them to module `README.md` files and to
   input variable and output descriptions.
-- `skills/terraform/terraform-testing/SKILL.md` applies them to test names and to any `README.md`
+- [`skills/terraform/terraform-testing/SKILL.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/terraform/terraform-testing/SKILL.md) applies them to test names and to any `README.md`
   note on how to run a module's test suite.
 
 The rules below govern text the writer is producing. For text written by another author, the

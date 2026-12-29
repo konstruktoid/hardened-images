@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 instructions/minimal_change_instructions.md
-Upstream ref: v0.4.0
-Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -68,14 +68,14 @@ write the code that keeps it. Mentioning an item in the reply does not keep it.
 - Validation at a trust boundary: user input, requests and responses that cross a network, files
   from outside the repository, and the arguments of an interface that callers outside the repository
   use. Validation between functions that trust each other is extra, and the section "Beyond What the
-  Tools Check" in `instructions/python_coding_instructions.md` states where that line falls.
+  Tools Check" in [`instructions/python_coding_instructions.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/instructions/python_coding_instructions.md) states where that line falls.
 - Error handling that prevents data loss or silent failure. A write that replaces an existing file
   leaves the old file intact when it fails, by writing a temporary file in the same directory and
   renaming it over the original, or through the repository's own helper that does. A transaction
   rolls back, and a command's failure is checked rather than ignored.
 - Security controls and their rationale. The secure-coding skills and instructions own the detail:
-  `.agents/skills/python-secure-coding/SKILL.md`, `.agents/skills/bash-secure-scripting/SKILL.md`, and
-  `skills/terraform/terraform-secure-iac/SKILL.md`.
+  [`skills/python/python-secure-coding/SKILL.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/python/python-secure-coding/SKILL.md), `.agents/skills/bash-secure-scripting/SKILL.md`, and
+  [`skills/terraform/terraform-secure-iac/SKILL.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/terraform/terraform-secure-iac/SKILL.md).
 - Accessibility in anything a person uses.
 - Everything the request asked for, including what it asked for in passing.
 
@@ -100,8 +100,8 @@ code. Report it and keep the library until a vetted replacement exists.
 A new dependency is a separate decision from rung 4, which only uses what is installed. Name the
 dependency and the reason for it in the closing line when one is justified. The supply chain
 references cover it:
-`.agents/skills/python-secure-coding/references/supply-chain.md` for Python,
-`skills/terraform/terraform-secure-iac/references/modules-supply-chain.md` for Terraform modules and
+[`skills/python/python-secure-coding/references/supply-chain.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/python/python-secure-coding/references/supply-chain.md) for Python,
+[`skills/terraform/terraform-secure-iac/references/modules-supply-chain.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/terraform/terraform-secure-iac/references/modules-supply-chain.md) for Terraform modules and
 providers, and `.agents/skills/github-actions-security/references/supply-chain.md` for actions.
 
 ## Tests
@@ -115,8 +115,8 @@ providers, and `.agents/skills/github-actions-security/references/supply-chain.m
 - Skip a test for configuration, a rename, or glue with no logic when nothing requires one, and say
   that none was added.
 - Where the test goes, and how it matches the repository's layout, is covered by the testing
-  skills: `.agents/skills/python-testing/SKILL.md`, `.agents/skills/bash-testing/SKILL.md`, and
-  `skills/terraform/terraform-testing/SKILL.md`.
+  skills: [`skills/python/python-testing/SKILL.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/python/python-testing/SKILL.md), `.agents/skills/bash-testing/SKILL.md`, and
+  [`skills/terraform/terraform-testing/SKILL.md`](https://github.com/konstruktoid/agent-instructions-skills/blob/d232eeb7416fde56a86cce4a720d1db5d6f82ca9/skills/terraform/terraform-testing/SKILL.md).
 
 ## Marking a Shortcut
 

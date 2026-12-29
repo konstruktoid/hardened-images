@@ -1,8 +1,8 @@
 <!--
 Vendored from https://github.com/konstruktoid/agent-instructions-skills
 skills/github/github-actions-security/references/agentic-workflows.md
-Upstream ref: v0.4.0
-Upstream commit: 808bc1736c7970c4e083b99e3e48d32d9c0f135f
+Upstream ref: v0.4.1
+Upstream commit: d232eeb7416fde56a86cce4a720d1db5d6f82ca9
 Do not edit locally; re-vendor with tools/vendor-agent-standards.sh instead.
 -->
 
@@ -88,9 +88,11 @@ interpolated into a script, it is read as the instruction to follow.
 - The unconditional rule in [untrusted-input.md](untrusted-input.md) stands: do not check out the
   pull request head in a `pull_request_target` job. An agent step compounds it, because the fork's
   files can address the agent directly.
-- Where fork code is checked out under a maintainer-authorized flow, resolve the head to a commit
-  SHA and check that out, so the code the agent reads is the code the maintainer authorized rather
-  than whatever the branch points at when the job starts.
+- Where fork code is checked out under a maintainer-authorized flow, have the authorization name the
+  full commit SHA the maintainer reviewed, such as a `workflow_dispatch` input or an argument to the
+  comment command. Check that it is a full-length SHA and still the pull request's head, stop if it
+  is not, and check out that SHA. A SHA resolved after the authorization, or taken from the event
+  payload, can be a commit the fork pushed after the review.
 
 ## Token scope and identity
 
@@ -181,9 +183,10 @@ here for the same reasons, and quoting is not the remedy it is for a shell.
 
 ## Reviewing what the agent produced
 
-- A pull request opened with `GITHUB_TOKEN` starts no workflow runs, so its required checks never
-  report and it cannot merge, while an unrequired check simply never runs. An agent whose work is
-  meant to be checked opens the pull request with a GitHub App installation token instead. See
+- A pull request opened or updated with `GITHUB_TOKEN` creates its `pull_request` runs in an
+  approval-required state, so its checks report nothing until a person with write access approves
+  them. An agent whose work is meant to be checked without that step opens the pull request with a
+  GitHub App installation token instead. See
   [permissions-and-secrets.md](permissions-and-secrets.md).
 - The pusher is the token identity. Commit author and committer come from `git config` in the
   workspace and are unauthenticated, so commit metadata does not establish that a person wrote the
@@ -199,8 +202,8 @@ here for the same reasons, and quoting is not the remedy it is for a shell.
 ## Loops and cost
 
 A workflow triggered by a comment can be triggered by the agent's own comment, but only when the
-agent comments with a credential other than `GITHUB_TOKEN`, since events that token causes raise no
-new run, with the `workflow_dispatch` and `repository_dispatch` exceptions in
+agent comments with a credential other than `GITHUB_TOKEN`, since a comment made with that token
+raises no new run. The events that do are listed in
 [permissions-and-secrets.md](permissions-and-secrets.md). That is the credential this file
 recommends elsewhere, so the guard is needed, and an agent holding `actions: write` can re-dispatch
 its own workflow whatever credential it comments with.
